@@ -49,7 +49,7 @@ const manifest = {
     manifest_version: 3,
     name: 'FicRol Plus!',
     version,
-    description: 'Optional, client-side enhancements for FicRol.',
+    description: 'Local nickname and chat personalisation, public image attachments and interface improvements for FicRol.',
     icons,
     content_scripts: [{
         matches: ['https://ficrol.com/*'],

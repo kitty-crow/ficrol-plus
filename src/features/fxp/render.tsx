@@ -2,10 +2,14 @@ import type { JSX } from 'react';
 import { render2Frag } from '../../core/reactHelpers.tsx';
 import { backgroundGradient, imageReference, markedPhotoId, parseMarkup } from './protocol.ts';
 import type { FxpNode } from './protocol.ts';
+import { PUBLICATION_FORMATTING } from './scope.ts';
 import { PhotoResolver } from './photos.ts';
 
-const NAMES = '.post-author, .comment-author, .profile-name, .profile-name a, .js_user-popover > a, .conversation .message-author, .post-title, .album-title, .character-name, .user-name, .profile-title, h1, h2, h3, h4, h5, h6';
-const CONTENT = '.post-text, .comment-text, .js_comment-text, .comment-message, .comment-body, .conversation.clearfix, .conversation .message-text, .conversation .message-content';
+const NICKNAMES = '.post-author, .comment-author, .profile-name, .profile-name a, a.js_user-popover, .js_user-popover > a, .conversation .message-author, .character-name, .user-name';
+const TITLES = '.post-title, .album-title, .profile-title, h1, h2, h3, h4, h5, h6';
+const NAMES = PUBLICATION_FORMATTING ? NICKNAMES + ', ' + TITLES : NICKNAMES;
+const CHAT = '.conversation.clearfix, .conversation .message-text, .conversation .message-content';
+const CONTENT = '.post-text, .comment-text, .js_comment-text, .comment-message, .comment-body, ' + CHAT;
 const TARGETS = NAMES + ', ' + CONTENT;
 const EXCLUDED = 'script, style, textarea, input, select, button, pre, code, [contenteditable]:not([contenteditable="false"]), .fxp-rendered, .fxp-controls, .fxp-modal, .fxp-launcher, .fxp-chat-tool, .fxp-publisher-tool, .fxp-dialog, .js_readmore_toggle';
 
@@ -140,7 +144,7 @@ export class FxpRenderer {
     private scan(root: Element): void {
         const targets = root.matches(TARGETS) ? [root, ...root.querySelectorAll(TARGETS)] : Array.from(root.querySelectorAll(TARGETS));
         for (const target of targets) this.renderTarget(target);
-        renderOtherText(root);
+        if (PUBLICATION_FORMATTING) renderOtherText(root);
         for (const anchor of root.querySelectorAll<HTMLAnchorElement>('a[data-fxp-photo]')) this.watch(anchor);
     }
 
@@ -166,7 +170,8 @@ export class FxpRenderer {
         const parent = text.parentElement;
         if (!parent || parent.closest(EXCLUDED) || parent.closest(TARGETS) !== target) return;
         if (!namesOnly && parent.closest('a')) return;
-        const result = parseMarkup(text.data, !namesOnly && !parent.closest('a'));
+        const allowFormatting = PUBLICATION_FORMATTING || namesOnly || target.matches(CHAT);
+        const result = parseMarkup(text.data, !namesOnly && !parent.closest('a'), allowFormatting);
         if (!result.changed) return;
         text.replaceWith(renderedSource(text.data, result.nodes));
     }

@@ -1,6 +1,6 @@
 # FXP protocol parser
 
-The pure parser in `protocol.ts` turns validated text tags into discriminated text, mark and image nodes, with strict length, token and nesting limits, a British colour alias and allowlisted HTML/XML-style inline tags and styles. The canonical image reference is the normal first-party image page with a versioned fragment. Names are parsed with media disabled. See [syntax](../../../fxp.md).
+The pure parser in `protocol.ts` turns validated text tags into discriminated text, mark and image nodes, with strict length, token and nesting limits, a British colour alias and allowlisted HTML/XML-style inline tags and styles. The canonical image reference is the normal first-party image page with a versioned fragment. Names are parsed with media disabled. The optional third parameter of `parseMarkup` disables text formatting while retaining the independent media policy, so publication text remains literal while recognised image references still resolve. See [syntax](../../../fxp.md).
 
 ## Public API
 

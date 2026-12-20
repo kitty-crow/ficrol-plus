@@ -17,10 +17,10 @@ const main = '<!doctype html><meta name="viewport" content="width=device-width, 
     '<div class="chat-form"><textarea></textarea><button type="button">Send</button></div>' +
     '<div class="comment-form"><textarea></textarea></div>' +
     '<style>body.msn-mode .card{background:#dceffc;color:#183b72;border-radius:4px}body.msn-mode .btn-primary{background:#2469a5;color:white}body.msn-mode input{background:#fff;border:1px solid #6f9cc9}</style>' +
-    '<div class="card"><label>Title<input name="title" value="Hello Kitty" maxlength="60"></label><div contenteditable="true" id="rich">A rich title</div>' +
+    '<div class="card"><label>Nickname<input name="nickname" value="Hello Kitty" maxlength="60"></label><input name="title" value="A starter"><input name="search" type="search"><div contenteditable="true" id="rich">A rich title</div>' +
     '<button class="btn-primary">Native primary</button><input readonly value="No"></div>' +
     '<form><input type="text" name="login"><input type="password" name="password"></form>' +
-    '<div class="custom-title">&lt;strong&gt;Title&lt;/strong&gt;</div></body>';
+    '<h2 class="custom-title">&lt;strong&gt;Title&lt;/strong&gt;</h2></body>';
 const listing = '<!doctype html><body><a href="/character/Kitty/images/create">Crear álbum</a></body>';
 const creation = '<!doctype html><body><form method="post" action="/character/Kitty/images/create">' +
     '<label>Nombre<input name="title"></label><label>Privacidad<select name="privacy"><option value="friends">Amigos</option>' +
@@ -81,12 +81,14 @@ async function fixture(bundle: string, albumMarkup = album): Promise<Fixture> {
     return { page, creations, photoRequests };
 }
 
-test('FXP renders names, posts, auto-linked comments and dynamic messages with public-only photo lookup', async () => {
+test('FXP formats names and chats, but only renders image references in posts and comments', async () => {
     for (const bundle of [extension, webkit]) {
         const { page, photoRequests } = await fixture(bundle);
         try {
             assert.equal(await page.locator('.post-author strong').textContent(), 'Kitty');
-            assert.equal(await page.locator('.post-text em').textContent(), 'story');
+            assert.equal(await page.locator('.post-text em').count(), 0);
+            assert.match(await page.locator('.post-text').first().textContent() ?? '', /\[i\]story\[\/i\]/);
+            assert.equal(await page.locator('.custom-title').textContent(), '<strong>Title</strong>');
             await page.locator('.post-text .fxp-attachment img').waitFor();
             await page.locator('.comment-text .fxp-attachment img').waitFor();
             assert.ok(photoRequests.length > 0);
@@ -187,13 +189,13 @@ test('album wizard creates public album using native form and detects photo uplo
     } finally { await page.close(); }
 });
 
-test('generic title and contenteditable formatting, HTML syntax, theme and mobile modal bounds', async () => {
+test('nickname formatting, HTML syntax, theme, modal bounds and restricted fields', async () => {
     for (const bundle of [extension, webkit]) {
         const { page } = await fixture(bundle);
         try {
             await page.setViewportSize({ width:320, height:500 });
             await page.evaluate(() => document.body.classList.add('msn-mode'));
-            const title = page.locator('input[name=title]');
+            const title = page.locator('input[name=nickname]');
             await title.focus();
             await title.evaluate((input: HTMLInputElement) => input.setSelectionRange(6,11));
             await page.getByRole('button', { name:'Formato Aa' }).click();
@@ -207,21 +209,20 @@ test('generic title and contenteditable formatting, HTML syntax, theme and mobil
             assert.equal(await dialog.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(220, 239, 252)');
             await dialog.getByRole('button', { name:'Aplicar al campo' }).click();
             assert.equal(await title.inputValue(), 'Hello <b>Kitty</b>');
-            assert.equal(await page.locator('.custom-title strong').textContent(), 'Title');
-            const rich = page.locator('#rich');
-            await rich.focus();
-            await rich.evaluate(el => {
-                const range = document.createRange();
-                range.selectNodeContents(el);
-                const selection = document.getSelection();
-                if (!selection) throw new Error('Missing selection');
-                selection.removeAllRanges();
-                selection.addRange(range);
-            });
-            await page.getByRole('button', { name:'Formato Aa' }).click();
-            await dialog.getByRole('button', { name:'Cursiva' }).click();
-            await dialog.getByRole('button', { name:'Aplicar al campo' }).click();
-            assert.equal(await rich.textContent(), '<i>A rich title</i>');
+            assert.equal(await page.locator('.custom-title strong').count(), 0);
+            for (const selector of ['input[name=title]', 'input[name=search]', '#rich']) {
+                const field = page.locator(selector);
+                await field.focus();
+                await page.locator('.fxp-launcher').waitFor({ state:'hidden' });
+                await field.press('Alt+Shift+f');
+                assert.equal(await dialog.count(), 0);
+            }
+            const comment = page.locator('.comment-form textarea');
+            await comment.focus();
+            await page.getByRole('button', { name:'Adjuntar escena' }).waitFor();
+            assert.equal(await page.getByRole('button', { name:'Formato Aa' }).isVisible(), false);
+            await comment.press('Alt+Shift+f');
+            assert.equal(await dialog.count(), 0);
             await page.locator('input[name=login]').focus();
             await page.locator('.fxp-launcher').waitFor({ state:'hidden' });
             await page.locator('input[type=password]').focus();
@@ -307,7 +308,7 @@ test('background gradient preview and modal-scoped undo and redo work in both bu
             assert.equal(await draft.inputValue(), formatted);
             await draft.press('Meta+Shift+z');
             assert.equal(await draft.inputValue(), 'edited');
-            await dialog.getByRole('button', { name: 'Todo el campo' }).click();
+            await dialog.locator('button[data-action=whole]').click();
             assert.equal(await draft.inputValue(), 'hello world');
             await draft.press('Control+z');
             assert.equal(await draft.inputValue(), 'edited');
@@ -316,11 +317,11 @@ test('background gradient preview and modal-scoped undo and redo work in both bu
             assert.equal(await page.locator('body').getAttribute('data-undo-leaked'), null);
             await page.evaluate(markup => {
                 const post = document.createElement('div');
-                post.className = 'post-text';
+                post.className = 'conversation clearfix';
                 post.textContent = markup;
                 document.body.append(post);
             }, formatted);
-            const rendered = page.locator('.post-text .fxp-rendered span[style*="background-image"]');
+            const rendered = page.locator('.conversation .fxp-rendered span[style*="background-image"]');
             await rendered.waitFor();
             assert.match(await rendered.evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient\(135deg/);
         } finally { await page.close(); }
@@ -378,13 +379,13 @@ test('small chat controls dock beside emoji and send in the active native toolba
             assert.match(await second.inputValue(), /https:\/\/ficrol\.com\/image\/41#fxp-img-v1/);
             assert.equal(await first.inputValue(), 'hello [b]world[/b]');
             assert.equal(await tools.locator('.fxp-chat-tool').count(), 0);
-            await page.locator('input[name=title]').focus();
+            await page.locator('input[name=nickname]').focus();
             await page.locator('.fxp-launcher').getByRole('button', { name:'Formato Aa' }).waitFor();
         } finally { await page.close(); }
     }
 });
 
-test('status composer has native menu actions before focus and preserves its own draft', async () => {
+test('status composer retains only native attachment action and blocks formatting shortcuts', async () => {
     for (const bundle of [extension, webkit]) {
         const { page } = await fixture(bundle);
         try {
@@ -428,31 +429,30 @@ test('status composer has native menu actions before focus and preserves its own
             const first = page.locator('#status-one');
             const second = page.locator('#status-two');
             const menu = first.locator('.publisher-tools-tabs > ul');
-            await menu.getByRole('button', { name:'Formato Aa' }).waitFor();
-            assert.equal(await menu.locator(':scope > li').count(), 3);
+            await menu.getByRole('button', { name:'Adjuntar escena' }).waitFor();
+            assert.equal(await menu.locator(':scope > li').count(), 2);
+            assert.equal(await menu.getByRole('button', { name:'Formato Aa' }).count(), 0);
             const field = first.locator('textarea');
             await field.focus();
             await field.evaluate((editor: HTMLTextAreaElement) => editor.setSelectionRange(2, 8));
             await page.locator('.fxp-launcher').waitFor({ state:'hidden' });
-            await menu.getByRole('button', { name:'Formato Aa' }).click();
-            const dialog = page.getByRole('dialog', { name:'Editor de formato FicRol Plus' });
-            await dialog.getByRole('button', { name:'Negrita' }).click();
-            await dialog.getByRole('button', { name:'Aplicar al campo' }).click();
-            assert.equal(await field.inputValue(), 'A [b]status[/b]');
+            await field.press('Alt+Shift+f');
+            assert.equal(await page.getByRole('dialog').count(), 0);
+            assert.equal(await field.inputValue(), 'A status');
             await second.getByRole('button', { name:'Adjuntar escena' }).click();
             const wizard = page.getByRole('dialog');
             await wizard.getByLabel('Enlace o ID de FicRol').fill('41');
             await wizard.getByRole('button', { name:'Insertar enlace' }).click();
             await wizard.waitFor({ state:'detached' });
             assert.match(await second.locator('textarea').inputValue(), /https:\/\/ficrol\.com\/image\/41#fxp-img-v1/);
-            assert.equal(await field.inputValue(), 'A [b]status[/b]');
+            assert.equal(await field.inputValue(), 'A status');
             assert.equal(await first.getAttribute('data-published'), null);
             assert.equal(await second.getAttribute('data-published'), null);
             await menu.evaluate(list => {
                 for (const item of list.querySelectorAll('.fxp-publisher-tool')) item.remove();
             });
-            await menu.getByRole('button', { name:'Formato Aa' }).waitFor();
-            assert.equal(await menu.locator('.fxp-publisher-tool').count(), 2);
+            await menu.getByRole('button', { name:'Adjuntar escena' }).waitFor();
+            assert.equal(await menu.locator('.fxp-publisher-tool').count(), 1);
         } finally { await page.close(); }
     }
 });

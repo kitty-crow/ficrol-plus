@@ -21,6 +21,8 @@ Shared source and adapters:
 - [Graphical formatting editor](modules/features/fxp/editor.md)
 - [Formatting draft history](modules/features/fxp/history.md)
 - [Shared UI theme and viewport](modules/features/fxp/theme.md)
+- [Formatting availability](modules/features/fxp/scope.md)
+- [Native publisher tools](modules/features/attachments/publisher.md)
 - [Fox markup rendering](modules/features/fxp/render.md)
 - [Album control discovery](modules/features/attachments/album.md)
 - [Attachment wizard](modules/features/attachments/wizard.md)

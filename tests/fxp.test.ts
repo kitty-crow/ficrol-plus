@@ -99,3 +99,12 @@ test('background gradients are validated and round-trip through both markup synt
         assert.equal(parseMarkup(raw).changed, false);
     }
 });
+
+test('publication mode preserves formatting tokens while still displaying image references', () => {
+    const raw = '[b]Story[/b] <i>role</i> [fp:img:41]';
+    assert.deepEqual(parseMarkup(raw, true, false), { changed:true, nodes:[
+        { kind:'text', text:'[b]Story[/b] <i>role</i> ' },
+        { kind:'image', id:'41' }
+    ] });
+    assert.equal(parseMarkup('[bggradient=#112233,#445566]Text[/bggradient]', true, false).changed, false);
+});

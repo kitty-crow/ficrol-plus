@@ -2,7 +2,7 @@
 
 <img src="assets/ficrol-plus.svg" alt="FicRol Plus logo" width="128" height="128">
 
-An unofficial, browser-independent enhancement layer for [FicRol](https://ficrol.com/). The same strict TypeScript and TSX source produces a WebExtension and a script for embedding in an application with WebKit. It operates only on first-party FicRol pages and leaves advertisements and authentication alone, and uses the site's native upload workflow only at the user's request.
+An unofficial, browser-independent nickname and chat personalisation extension for [FicRol](https://ficrol.com/). The same strict TypeScript and TSX source produces a WebExtension and a script for embedding in an application with WebKit. It operates only on first-party FicRol pages and leaves advertisements and authentication alone, and uses the site's native upload workflow only at the user's request.
 
 ## Build and install
 
@@ -25,7 +25,7 @@ npm run build
 - Collapsible conversation details and adjustable auto-scroll and encryption-notice visibility. Hiding the notice affects presentation only.
 - Site-themed information menu that automatically relocates footers in compact browser layouts and retains the original footer on desktop. Native applications can still control footer relocation through their own preferences.
 - Login-field autocomplete hints use the browser's own password manager. No credentials are read or stored by the extension.
-- Fox markup styles nicknames, titles and content, with a responsive graphical editor for editable text fields, colour palettes, custom text and background gradients, fonts, size, highlights and safe HTML/XML or FXP syntax. The editor follows the site's active theme and provides modal-scoped undo and redo.
+- Fox markup styles character nicknames and chat messages, with a responsive graphical editor, colour palettes, custom text and background gradients, fonts, size, highlights and safe HTML/XML or FXP syntax. The editor follows the site's active theme and provides modal-scoped undo and redo.
 - Inline public image attachments use the character's FicRolPlus album and a versioned normal image link, never binary text or third-party hosting. The wizard marks new uploads hidden from the profile where the native controls can be confirmed. See [FXP](docs/fxp.md) for syntax and the live-verification boundary.
 - Browser preferences are local to the FicRol origin; the native adapter delegates preferences to the embedding app.
 
@@ -45,7 +45,7 @@ Code Guards is a pinned Git submodule. Its native CPU mode persists completed co
 
 [Module documentation](docs/index.md) · [Swift embedding](docs/embedding.md) · [Fox markup and album attachments](docs/fxp.md)
 
-FicRol Plus! is independent of FicRol and is not an official product.
+FicRol Plus! is independent of FicRol and is not an official product. It does not circumvent paid features. Publication, starter and roleplay-comment text formatting is disabled, including manually entered FXP tags; the underlying implementation is retained in source. Please do not request features that bypass FicRol subscriptions. See the [official FicRol plans](https://ficrol.com/packages).
 
 ## Project website and privacy
 

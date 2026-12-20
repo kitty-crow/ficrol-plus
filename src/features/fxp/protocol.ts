@@ -160,7 +160,7 @@ function appendText(nodes: FxpNode[], text: string): void {
 }
 
 /** Only complete, validated pairs become formatting; unmatched markup remains visible. */
-export function parseMarkup(text: string, allowMedia: boolean = true): ParsedMarkup {
+export function parseMarkup(text: string, allowMedia: boolean = true, allowFormatting: boolean = true): ParsedMarkup {
     const literal = (): ParsedMarkup => ({ nodes: [{ kind: 'text', text }], changed: false });
     if (text.length > 32_768) return literal();
     const tokens = /\[(?:\/?[a-z]+)(?:=[^\]\r\n]{1,80})?\]|<\/?[a-z]+[^<>\r\n]{0,100}>|\[fp:img:([1-9][0-9]{0,14})\]|https:\/\/ficrol\.com\/image\/([1-9][0-9]{0,14})#fxp-img-v1(?![\w-])/gi;
@@ -182,7 +182,7 @@ export function parseMarkup(text: string, allowMedia: boolean = true): ParsedMar
         const id = token[1] ?? linkId;
         if (id && allowMedia) { current().push({ kind:'image', id }); continue; }
         if (id) { appendText(current(), raw); continue; }
-        const t = tag(raw, allowMedia);
+        const t = allowFormatting ? tag(raw, allowMedia) : null;
         const frame = stack.at(-1) ?? null;
         if (t && t.closing && frame && frame.tag === t.name && frame.syntax === t.syntax && !t.value) {
             stack.pop();

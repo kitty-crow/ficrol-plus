@@ -29,7 +29,7 @@ export const FXP_UI_STYLE = `
 .fxp-modal .fxp-status {min-height:1.4em;font-size:.9em;margin:8px 0;}
 .fxp-launcher {position:fixed;z-index:2147482999;display:flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:var(--fxp-radius,8px);
   border:1px solid var(--fxp-border,#8886);background:var(--fxp-bg,Canvas);color:var(--fxp-fg,CanvasText);box-shadow:0 3px 12px #0003;}
-.fxp-launcher[hidden],.fxp-chat-tool[hidden] {display:none!important;}
+.fxp-launcher[hidden],.fxp-launcher button[hidden],.fxp-chat-tool[hidden] {display:none!important;}
 .fxp-launcher .fxp-tool-icon,.fxp-chat-tool .fxp-tool-label {display:none!important;}
 .x-form-tools > .fxp-chat-tool > button {
   display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-height:24px;min-width:24px;

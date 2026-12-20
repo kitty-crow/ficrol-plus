@@ -1,4 +1,5 @@
 import { render2Frag } from '../../core/reactHelpers.tsx';
+import { PUBLICATION_FORMATTING, isNicknameEditor } from '../fxp/scope.ts';
 import { FormatEditor } from '../fxp/editor.tsx';
 import { applyTheme, FXP_UI_STYLE, viewport } from '../fxp/theme.ts';
 import { AttachmentWizard } from './wizard.tsx';
@@ -48,6 +49,15 @@ function chatToolbar(editor: Editor): HTMLUListElement | null {
     }
     return null;
 }
+function canFormat(editor: Editor): boolean {
+    if (PUBLICATION_FORMATTING) return true;
+    if (isNicknameEditor(editor)) return true;
+    if (editor.closest('.publisher,.js_publisher,.comment-form,.js_comment-form')) return false;
+    return !(editor instanceof HTMLInputElement) && (editor.closest('.chat-form') !== null || chatToolbar(editor) !== null);
+}
+function canAttach(editor: Editor): boolean {
+    return !(editor instanceof HTMLInputElement) && (editor.closest(ATTACHMENTS) !== null || chatToolbar(editor) !== null);
+}
 function snapshot(editor: Editor): Snapshot {
     if (textInput(editor)) {
         const start = editor.selectionStart ?? editor.value.length;
@@ -76,7 +86,7 @@ function replaceInput(editor: HTMLInputElement | HTMLTextAreaElement, snapshot: 
 }
 function replace(snapshot: Snapshot, value: string, whole: boolean, attachment: boolean): boolean {
     const { editor } = snapshot;
-    if (!editor.isConnected || eligibleEditor(editor) !== editor) return false;
+    if (!editor.isConnected || eligibleEditor(editor) !== editor || !(attachment ? canAttach(editor) : canFormat(editor))) return false;
     if (textInput(editor)) return replaceInput(editor, snapshot, value, whole, attachment);
     if (editor.innerHTML !== snapshot.originalHTML) return false;
     const range = snapshot.range ? snapshot.range.cloneRange() : document.createRange();
@@ -122,7 +132,10 @@ export class FxpComposer {
     private readonly focus = (event: FocusEvent): void => this.onFocus(event);
     private readonly blur = (): void => this.schedule();
     private readonly key = (event: KeyboardEvent): void => {
-        if (event.altKey && event.shiftKey && event.key.toLowerCase() === 'f' && eligibleEditor(document.activeElement)) {
+        const editor = eligibleEditor(document.activeElement);
+        if (event.altKey && event.shiftKey && event.key.toLowerCase() === 'f' && editor && canFormat(editor)) {
+            this.editor = editor;
+            this.saved = null;
             event.preventDefault();
             this.openFormat();
         }
@@ -250,14 +263,15 @@ export class FxpComposer {
             this.hide();
             return;
         }
-        if (this.publishers.has(editor)) { this.hide(); return; }
+        if (this.publishers.has(editor) || (!canFormat(editor) && !canAttach(editor))) { this.hide(); return; }
         const rect = editor.getBoundingClientRect();
         const v = viewport();
         if (rect.bottom <= v.y || rect.top >= v.y + v.height) { this.hide(); return; }
         const tools = chatToolbar(editor);
-        if (tools) { this.dock(tools); return; }
+        if (tools && canFormat(editor)) { this.format.hidden = false; this.dock(tools); return; }
         this.undock();
-        this.attach.hidden = !editor.closest(ATTACHMENTS);
+        this.format.hidden = !canFormat(editor);
+        this.attach.hidden = !canAttach(editor);
         this.launcher.style.maxWidth = Math.max(100, v.width - 16) + 'px';
         this.launcher.hidden = false;
         applyTheme(this.launcher, editor);
@@ -270,7 +284,7 @@ export class FxpComposer {
         this.launcher.style.top = y + 'px';
     }
     private openPublisher(editor: HTMLTextAreaElement, action: 'format' | 'attach'): void {
-        if (eligibleEditor(editor) !== editor) return;
+        if (eligibleEditor(editor) !== editor || !(action === 'format' ? canFormat(editor) : canAttach(editor))) return;
         this.editor = editor;
         this.saved = snapshot(editor);
         if (action === 'format') this.openFormat();
@@ -286,14 +300,14 @@ export class FxpComposer {
     }
     private openFormat(): void {
         const captured = this.capture();
-        if (!captured) return;
+        if (!captured || !canFormat(captured.editor)) return;
         const defaultWhole = captured.editor instanceof HTMLInputElement && captured.start === captured.end;
         this.formatter.open({ text:defaultWhole ? captured.whole : captured.text, whole:captured.whole,
             anchor:captured.editor, apply:(value, whole) => replace(captured, value, whole || defaultWhole, false) });
     }
     private openAttachment(): void {
         const captured = this.capture();
-        if (!captured || (!captured.editor.closest(ATTACHMENTS) && !chatToolbar(captured.editor))) return;
+        if (!captured || !canAttach(captured.editor)) return;
         this.wizard.open(reference => replace(captured, ' ' + reference + ' ', false, true), captured.editor);
     }
 }

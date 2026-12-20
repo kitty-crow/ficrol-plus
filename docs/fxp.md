@@ -1,6 +1,6 @@
 # Fox markup (FicRol Extensions Protocol)
 
-FXP is a bounded, shared markup protocol for enhancing ordinary FicRol text. It runs in both the WebExtension and the WebKit bundle; it requires no new server or external storage.
+FXP is a bounded, shared markup protocol for personalising FicRol nicknames and chat messages. It runs in both the WebExtension and the WebKit bundle; it requires no new server or external storage.
 
 ## Syntax
 
@@ -23,7 +23,7 @@ FXP is a bounded, shared markup protocol for enhancing ordinary FicRol text. It 
 
 The standard HTML/XML alternatives include `<b>text</b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<s>`, `<del>`, `<sup>`, `<sub>`, `<mark>`, `<font color="#9370db">` and allowlisted individual CSS properties in `<span style="color:#9370db">`. `colour` is an alias for `color` in FXP tags, XML tags, font attributes and supported colour styles. All tags are interpreted as data; arbitrary attributes, HTML elements, CSS and scripts are never injected.
 
-Select text in an eligible editable field and open **Formato Aa** (or **Formato** in the native status publisher menu). The status publisher and active chat use their own native tools; other fields retain the contextual launcher. Open the editor and apply graphical styles or edit markup in its draft. The modal includes a colour palette, custom colour/gradient/font/size controls, syntax selector, live preview, clear-format and whole-field options. It follows FicRol's computed native theme and the visual viewport, with persistent Apply/Cancel buttons. Login and sensitive fields are excluded.
+Select text in a recognised nickname field or chat composer and open **Formato Aa**. The active chat uses its own native tools; nickname fields use the contextual launcher. Text formatting in publications, starters, titles, comments and other fields is disabled in distributed builds, including manually typed markup. The underlying implementation remains in source. Public image references remain supported separately in chat, posts and comments. Open the editor and apply graphical styles or edit markup in its draft. The modal includes a colour palette, custom colour/gradient/font/size controls, syntax selector, live preview, clear-format and whole-field options. It follows FicRol's computed native theme and the visual viewport, with persistent Apply/Cancel buttons. Login and sensitive fields are excluded.
 
 Background gradients also accept safe HTML/XML-style `<span style="background-image:linear-gradient(135deg,#9370db,#00bfa5)">`. Only two hex colours and an allowed angle are accepted. The editor provides two colour pickers, an angle selector and live preview. Ctrl+Z / Ctrl+Shift+Z (Cmd equivalents on macOS) undo or redo draft edits, formatting and whole-field selection within the active modal without affecting the original FicRol field. Each modal session has independent, bounded history.
 

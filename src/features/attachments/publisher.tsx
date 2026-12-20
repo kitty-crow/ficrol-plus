@@ -1,3 +1,4 @@
+import { PUBLICATION_FORMATTING } from '../fxp/scope.ts';
 import { render2Frag } from '../../core/reactHelpers.tsx';
 
 type PublisherAction = 'format' | 'attach';
@@ -23,12 +24,12 @@ export class PublisherTools {
     private create(editor: HTMLTextAreaElement, list: HTMLUListElement): PublisherMenu {
         const fragment = render2Frag(
             <>
-                <li className="col-md-6 fxp-publisher-tool" role="listitem">
+                {PUBLICATION_FORMATTING && <li className="col-md-6 fxp-publisher-tool" role="listitem">
                     <button type="button" className="publisher-tools-tab link fxp-publisher-button"
                         aria-label="Formato Aa" aria-keyshortcuts="Alt+Shift+F" data-fxp-action="format">
                         <span className="mr5 fxp-publisher-format-icon" aria-hidden="true">Aa</span>Formato
                     </button>
-                </li>
+                </li>}
                 <li className="col-md-6 fxp-publisher-tool" role="listitem">
                     <button type="button" className="publisher-tools-tab link fxp-publisher-button"
                         aria-label="Adjuntar escena" data-fxp-action="attach">
@@ -42,8 +43,8 @@ export class PublisherTools {
             button.addEventListener('pointerdown', event => event.preventDefault());
             button.addEventListener('click', event => {
                 if (!event.isTrusted) return;
-                const action = button.dataset.fxpAction === 'format' ? 'format' : 'attach';
-                this.open(editor, action);
+                const action = button.getAttribute('data-fxp-action');
+                if (action === 'format' || action === 'attach') this.open(editor, action);
             });
         }
         list.append(fragment);
@@ -67,7 +68,9 @@ export class PublisherTools {
 
     has(editor: HTMLElement): boolean {
         const publisher = editor.closest<HTMLElement>('.publisher');
-        return publisher !== null && this.menus.get(publisher)?.editor === editor;
+        if (!publisher) return false;
+        const menu = this.menus.get(publisher) ?? null;
+        return menu !== null && menu.editor === editor;
     }
 
     dispose(): void {
