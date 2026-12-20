@@ -28,11 +28,13 @@ export class DraftHistory {
     }
 
     record(snapshot: DraftSnapshot): void {
-        if (!sameContent(this.current, snapshot)) {
-            this.previous.push(this.current);
-            if (this.previous.length > HISTORY_LIMIT) this.previous.shift();
-            this.next.length = 0;
+        if (sameContent(this.current, snapshot)) {
+            this.current = snapshot;
+            return;
         }
+        this.previous.push(this.current);
+        if (this.previous.length > HISTORY_LIMIT) this.previous.shift();
+        this.next.length = 0;
         this.current = snapshot;
     }
 

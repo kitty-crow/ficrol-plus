@@ -326,3 +326,60 @@ test('background gradient preview and modal-scoped undo and redo work in both bu
         } finally { await page.close(); }
     }
 });
+
+test('small chat controls dock beside emoji and send in the active native toolbar', async () => {
+    for (const bundle of [extension, webkit]) {
+        const { page } = await fixture(bundle);
+        try {
+            await page.evaluate(() => {
+                for (const id of ['chat-one', 'chat-two']) {
+                    const chat = document.createElement('div');
+                    chat.id = id;
+                    chat.className = 'chat-form';
+                    chat.style.width = '280px';
+                    const toolbar = document.createElement('ul');
+                    toolbar.className = 'x-form-tools clearfix';
+                    toolbar.style.cssText = 'display:flex;align-items:center;list-style:none;padding:0';
+                    for (const [className, label] of [['js_chat-colors-menu-toggle', 'Color'], ['js_emoji-menu-toggle', 'Emoji'], ['js_post-message', 'Enviar']] as const) {
+                        const item = document.createElement('li');
+                        item.className = className;
+                        item.textContent = label;
+                        if (className === 'js_post-message') item.style.marginLeft = 'auto';
+                        toolbar.append(item);
+                    }
+                    chat.append(document.createElement('textarea'), toolbar);
+                    document.body.append(chat);
+                }
+            });
+            const first = page.locator('#chat-one textarea');
+            await first.fill('hello world');
+            await first.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(6, 11));
+            const tools = page.locator('#chat-one .x-form-tools');
+            const format = tools.getByRole('button', { name:'Formato Aa' });
+            await format.waitFor();
+            assert.equal(await page.locator('.fxp-launcher').isVisible(), false);
+            assert.deepEqual(await tools.locator(':scope > li').evaluateAll(items => items.map(item => item.getAttribute('data-fxp-tool') ?? item.className)),
+                ['js_chat-colors-menu-toggle', 'js_emoji-menu-toggle', 'format', 'attach', 'js_post-message']);
+            const send = await tools.locator('.js_post-message').boundingBox();
+            const attach = await tools.getByRole('button', { name:'Adjuntar escena' }).boundingBox();
+            assert.ok(send && attach && attach.x + attach.width <= send.x);
+            await format.click();
+            const dialog = page.getByRole('dialog', { name:'Editor de formato FicRol Plus' });
+            await dialog.getByRole('button', { name:'Negrita' }).click();
+            await dialog.getByRole('button', { name:'Aplicar al campo' }).click();
+            assert.equal(await first.inputValue(), 'hello [b]world[/b]');
+            const second = page.locator('#chat-two textarea');
+            await second.fill('other chat');
+            await page.locator('#chat-two .x-form-tools').getByRole('button', { name:'Adjuntar escena' }).click();
+            const wizard = page.getByRole('dialog');
+            await wizard.getByLabel('Enlace o ID de FicRol').fill('41');
+            await wizard.getByRole('button', { name:'Insertar enlace' }).click();
+            await wizard.waitFor({ state:'detached' });
+            assert.match(await second.inputValue(), /https:\/\/ficrol\.com\/image\/41#fxp-img-v1/);
+            assert.equal(await first.inputValue(), 'hello [b]world[/b]');
+            assert.equal(await tools.locator('.fxp-chat-tool').count(), 0);
+            await page.locator('input[name=title]').focus();
+            await page.locator('.fxp-launcher').getByRole('button', { name:'Formato Aa' }).waitFor();
+        } finally { await page.close(); }
+    }
+});

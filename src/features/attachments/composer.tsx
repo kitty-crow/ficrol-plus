@@ -4,7 +4,7 @@ import { applyTheme, FXP_UI_STYLE, viewport } from '../fxp/theme.ts';
 import { AttachmentWizard } from './wizard.tsx';
 
 const ATTACHMENTS = '.chat-form,.comment-form,.js_comment-form,.publisher,.js_publisher,.js_comment-textarea,.js_post-textarea';
-const OWN = '.fxp-modal,.fxp-launcher,.fxp-controls';
+const OWN = '.fxp-modal,.fxp-launcher,.fxp-controls,.fxp-chat-tool';
 type Editor = HTMLInputElement | HTMLTextAreaElement | HTMLElement;
 interface Snapshot {
     editor: Editor;
@@ -31,6 +31,16 @@ export function eligibleEditor(target: Element | null): Editor | null {
     if (!editor || editor.closest('[inert],[hidden],[aria-disabled=true]') || editor.getClientRects().length === 0) return null;
     if (textInput(editor)) return eligibleTextInput(editor) ? editor : null;
     if (editor.isContentEditable && !editor.closest('form:has(input[type=password])')) return editor;
+    return null;
+}
+/** Find the native chat toolbar inside this editor's own composer, never a different chat. */
+function chatToolbar(editor: Editor): HTMLUListElement | null {
+    for (let composer = editor.closest('.x-form,.chat-form'); composer; composer = composer.parentElement?.closest('.x-form,.chat-form') ?? null) {
+        const tools = Array.from(composer.querySelectorAll<HTMLUListElement>('ul.x-form-tools'))
+            .filter(list => list.querySelector(':scope > .js_emoji-menu-toggle') && list.querySelector(':scope > .js_post-message'));
+        if (tools.length === 1) return tools[0] ?? null;
+        if (tools.length > 1) return null;
+    }
     return null;
 }
 function snapshot(editor: Editor): Snapshot {
@@ -95,7 +105,10 @@ export class FxpComposer {
     private readonly wizard = new AttachmentWizard();
     private readonly formatter = new FormatEditor();
     private readonly launcher: HTMLElement;
+    private readonly format: HTMLButtonElement;
     private readonly attach: HTMLButtonElement;
+    private readonly formatItem: HTMLLIElement;
+    private readonly attachItem: HTMLLIElement;
     private editor: Editor | null = null;
     private saved: Snapshot | null = null;
     private frame = 0;
@@ -112,25 +125,43 @@ export class FxpComposer {
         this.style.textContent = FXP_UI_STYLE;
         document.head.append(this.style);
         const fragment = render2Frag(
-            <div className="fxp-launcher" role="group" aria-label="FicRol Plus" hidden>
-                <button type="button" className="btn btn-sm" data-format="true" aria-keyshortcuts="Alt+Shift+F">Formato Aa</button>
-                <button type="button" className="btn btn-sm" data-attach="true">Adjuntar escena</button>
-            </div>
+            <>
+                <div className="fxp-launcher" role="group" aria-label="FicRol Plus" hidden>
+                    <button type="button" className="btn btn-sm" data-format="true" aria-label="Formato Aa" title="Formato Aa" aria-keyshortcuts="Alt+Shift+F">
+                        <span className="fxp-tool-label">Formato Aa</span><span className="fxp-tool-icon" aria-hidden="true">Aa</span>
+                    </button>
+                    <button type="button" className="btn btn-sm" data-attach="true" aria-label="Adjuntar escena" title="Adjuntar escena">
+                        <span className="fxp-tool-label">Adjuntar escena</span><i className="fa fa-paperclip fxp-tool-icon" aria-hidden="true" />
+                    </button>
+                </div>
+                <li className="fxp-chat-tool" data-fxp-tool="format" hidden />
+                <li className="fxp-chat-tool" data-fxp-tool="attach" hidden />
+            </>
         );
         const launcher = fragment.querySelector<HTMLElement>('.fxp-launcher');
+        const format = fragment.querySelector<HTMLButtonElement>('[data-format]');
         const attach = fragment.querySelector<HTMLButtonElement>('[data-attach]');
-        if (!launcher || !attach) throw new Error('Missing FXP launcher');
+        const formatItem = fragment.querySelector<HTMLLIElement>('[data-fxp-tool=format]');
+        const attachItem = fragment.querySelector<HTMLLIElement>('[data-fxp-tool=attach]');
+        if (!launcher || !format || !attach || !formatItem || !attachItem) throw new Error('Missing FXP launcher');
         this.launcher = launcher;
+        this.format = format;
         this.attach = attach;
-        this.launcher.addEventListener('pointerdown', event => {
-            if (this.editor) this.saved = snapshot(this.editor);
-            event.preventDefault();
-        });
-        this.launcher.addEventListener('click', event => {
-            if (!event.isTrusted || !(event.target instanceof Element)) return;
-            if (event.target.closest('[data-format]')) this.openFormat();
-            if (event.target.closest('[data-attach]')) this.openAttachment();
-        });
+        this.formatItem = formatItem;
+        this.attachItem = attachItem;
+        for (const button of [format, attach]) {
+            button.addEventListener('pointerdown', event => {
+                if (this.editor) this.saved = snapshot(this.editor);
+                event.preventDefault();
+            });
+            button.addEventListener('click', event => {
+                if (!event.isTrusted) return;
+                if (button === this.format) this.openFormat();
+                else this.openAttachment();
+            });
+        }
+        formatItem.remove();
+        attachItem.remove();
         document.body.append(fragment);
         document.addEventListener('focusin', this.focus);
         document.addEventListener('focusout', this.blur);
@@ -149,6 +180,8 @@ export class FxpComposer {
         this.wizard.dispose();
         this.style.remove();
         this.launcher.remove();
+        this.formatItem.remove();
+        this.attachItem.remove();
         document.removeEventListener('focusin', this.focus);
         document.removeEventListener('focusout', this.blur);
         document.removeEventListener('keydown', this.key);
@@ -169,19 +202,50 @@ export class FxpComposer {
     private schedule(): void {
         if (!this.frame) this.frame = requestAnimationFrame(() => this.reconcile());
     }
+    private hide(): void {
+        this.launcher.hidden = true;
+        this.formatItem.hidden = true;
+        this.attachItem.hidden = true;
+    }
+    private dock(tools: HTMLUListElement): void {
+        const send = tools.querySelector(':scope > .js_post-message');
+        if (!send) return;
+        if (this.formatItem.parentElement !== tools || this.attachItem.parentElement !== tools ||
+            this.formatItem.nextElementSibling !== this.attachItem || this.attachItem.nextElementSibling !== send) {
+            tools.insertBefore(this.formatItem, send);
+            tools.insertBefore(this.attachItem, send);
+        }
+        if (this.format.parentElement !== this.formatItem) this.formatItem.append(this.format);
+        if (this.attach.parentElement !== this.attachItem) this.attachItem.append(this.attach);
+        this.launcher.hidden = true;
+        this.attach.hidden = false;
+        this.formatItem.hidden = false;
+        this.attachItem.hidden = false;
+    }
+    private undock(): void {
+        if (this.format.parentElement !== this.launcher || this.attach.parentElement !== this.launcher) {
+            this.launcher.append(this.format, this.attach);
+        }
+        this.formatItem.remove();
+        this.attachItem.remove();
+    }
     private reconcile(): void {
         this.frame = 0;
         const active = eligibleEditor(document.activeElement);
         if (active) this.editor = active;
         const editor = this.editor;
         if (!editor || !editor.isConnected || eligibleEditor(editor) !== editor ||
-            (!active && !this.launcher.contains(document.activeElement))) {
-            this.launcher.hidden = true;
+            (!active && !this.launcher.contains(document.activeElement) && !this.formatItem.contains(document.activeElement) &&
+                !this.attachItem.contains(document.activeElement) && !chatToolbar(editor)?.contains(document.activeElement))) {
+            this.hide();
             return;
         }
         const rect = editor.getBoundingClientRect();
         const v = viewport();
-        if (rect.bottom <= v.y || rect.top >= v.y + v.height) { this.launcher.hidden = true; return; }
+        if (rect.bottom <= v.y || rect.top >= v.y + v.height) { this.hide(); return; }
+        const tools = chatToolbar(editor);
+        if (tools) { this.dock(tools); return; }
+        this.undock();
         this.attach.hidden = !editor.closest(ATTACHMENTS);
         this.launcher.style.maxWidth = Math.max(100, v.width - 16) + 'px';
         this.launcher.hidden = false;
@@ -199,7 +263,7 @@ export class FxpComposer {
         if (!editor || !editor.isConnected) return null;
         const captured = document.activeElement === editor ? snapshot(editor) : this.saved ?? snapshot(editor);
         this.saved = null;
-        this.launcher.hidden = true;
+        this.hide();
         return captured;
     }
     private openFormat(): void {
@@ -211,7 +275,7 @@ export class FxpComposer {
     }
     private openAttachment(): void {
         const captured = this.capture();
-        if (!captured || !captured.editor.closest(ATTACHMENTS)) return;
+        if (!captured || (!captured.editor.closest(ATTACHMENTS) && !chatToolbar(captured.editor))) return;
         this.wizard.open(reference => replace(captured, ' ' + reference + ' ', false, true), captured.editor);
     }
 }

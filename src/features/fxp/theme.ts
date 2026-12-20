@@ -29,7 +29,16 @@ export const FXP_UI_STYLE = `
 .fxp-modal .fxp-status {min-height:1.4em;font-size:.9em;margin:8px 0;}
 .fxp-launcher {position:fixed;z-index:2147482999;display:flex;flex-wrap:wrap;gap:4px;padding:3px;border-radius:var(--fxp-radius,8px);
   border:1px solid var(--fxp-border,#8886);background:var(--fxp-bg,Canvas);color:var(--fxp-fg,CanvasText);box-shadow:0 3px 12px #0003;}
-.fxp-launcher[hidden] {display:none!important;}
+.fxp-launcher[hidden],.fxp-chat-tool[hidden] {display:none!important;}
+.fxp-launcher .fxp-tool-icon,.fxp-chat-tool .fxp-tool-label {display:none!important;}
+.x-form-tools > .fxp-chat-tool > button {
+  display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;min-height:24px;min-width:24px;
+  padding:2px 3px;margin:0;border:0;border-radius:4px;background:transparent;color:inherit;box-shadow:none;
+  font:inherit;line-height:1;cursor:pointer;
+}
+.fxp-chat-tool > button:focus-visible {outline:2px solid currentColor;outline-offset:1px;}
+.fxp-chat-tool [data-format] .fxp-tool-icon {font-weight:700;font-size:14px;}
+.fxp-chat-tool [data-attach] .fxp-tool-icon {font-size:16px;}
 .fxp-launcher button {min-height:32px;font-size:.83em;padding:3px 9px;}
 @media (max-width:480px) { .fxp-modal button {min-height:40px;} }
 @media (pointer:coarse) {.fxp-modal input:not([type=checkbox]),.fxp-modal select,.fxp-modal textarea {font-size:max(16px,1em);}}
