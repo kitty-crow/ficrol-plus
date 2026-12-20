@@ -1,11 +1,30 @@
 export const INFO_STYLE = `
-                .logo-wrapper > a.logo:has(> .ficrol-plus-header-brand) {
-                    display:inline-flex !important; align-items:center; gap:6px; white-space:nowrap;
+                .logo-wrapper:has(> .ficrol-plus-header-brand) {
+                    display:flex !important; align-items:center; justify-content:center; gap:4px;
+                    overflow:visible !important;
                 }
-                .logo-wrapper > a.logo > .ficrol-plus-header-brand {
-                    display:block !important; width:auto !important; height:var(--ficrol-brand-height, 40px) !important;
-                    max-width:none !important; object-fit:contain; flex:0 0 auto;
+                .logo-wrapper > .ficrol-plus-header-brand {
+                    display:inline-flex !important; position:relative; align-items:center; flex:0 0 auto;
+                    vertical-align:middle; z-index:1050;
                 }
+                .ficrol-plus-brand-trigger { display:block !important; padding:0 !important; }
+                .ficrol-plus-brand-trigger > img {
+                    display:block !important; width:var(--ficrol-brand-height, 48px) !important;
+                    height:var(--ficrol-brand-height, 48px) !important;
+                    max-width:none !important; max-height:none !important; object-fit:contain;
+                }
+                .ficrol-plus-brand-popover {
+                    display:none; position:absolute; top:100%; left:0; min-width:160px;
+                    padding:10px 14px; border:1px solid #8885; border-radius:8px;
+                    background:var(--ficrol-info-bg,#fff); color:var(--ficrol-info-fg,#212529);
+                    box-shadow:0 4px 16px #0004; text-align:left; white-space:nowrap;
+                    font-size:13px; line-height:1.5;
+                }
+                .ficrol-plus-header-brand:hover > .ficrol-plus-brand-popover,
+                .ficrol-plus-header-brand:focus-within > .ficrol-plus-brand-popover {
+                    display:grid; gap:3px;
+                }
+                .ficrol-plus-brand-popover a { color:inherit; text-decoration:underline; }
                 .navbar-wrapper:has(> ul.ficrol-footer-nav) { min-width:0; }
                 .navbar-wrapper > ul.ficrol-footer-nav {
                     display:grid !important; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
