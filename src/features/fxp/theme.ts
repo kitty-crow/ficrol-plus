@@ -39,6 +39,11 @@ export const FXP_UI_STYLE = `
 .fxp-chat-tool > button:focus-visible {outline:2px solid currentColor;outline-offset:1px;}
 .fxp-chat-tool [data-format] .fxp-tool-icon {font-weight:700;font-size:14px;}
 .fxp-chat-tool [data-attach] .fxp-tool-icon {font-size:16px;}
+.publisher-tools-tabs .fxp-publisher-button {
+  width:100%;appearance:none;cursor:pointer;
+}
+.publisher-tools-tabs .fxp-publisher-button:focus-visible {outline:2px solid currentColor;outline-offset:1px;}
+.fxp-publisher-format-icon {font-weight:700;}
 .fxp-launcher button {min-height:32px;font-size:.83em;padding:3px 9px;}
 @media (max-width:480px) { .fxp-modal button {min-height:40px;} }
 @media (pointer:coarse) {.fxp-modal input:not([type=checkbox]),.fxp-modal select,.fxp-modal textarea {font-size:max(16px,1em);}}

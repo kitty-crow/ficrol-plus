@@ -2,9 +2,10 @@ import { render2Frag } from '../../core/reactHelpers.tsx';
 import { FormatEditor } from '../fxp/editor.tsx';
 import { applyTheme, FXP_UI_STYLE, viewport } from '../fxp/theme.ts';
 import { AttachmentWizard } from './wizard.tsx';
+import { PublisherTools } from './publisher.tsx';
 
 const ATTACHMENTS = '.chat-form,.comment-form,.js_comment-form,.publisher,.js_publisher,.js_comment-textarea,.js_post-textarea';
-const OWN = '.fxp-modal,.fxp-launcher,.fxp-controls,.fxp-chat-tool';
+const OWN = '.fxp-modal,.fxp-launcher,.fxp-controls,.fxp-chat-tool,.fxp-publisher-tool';
 type Editor = HTMLInputElement | HTMLTextAreaElement | HTMLElement;
 interface Snapshot {
     editor: Editor;
@@ -104,6 +105,7 @@ export class FxpComposer {
     private readonly style = document.createElement('style');
     private readonly wizard = new AttachmentWizard();
     private readonly formatter = new FormatEditor();
+    private readonly publishers = new PublisherTools((editor, action) => this.openPublisher(editor, action));
     private readonly launcher: HTMLElement;
     private readonly format: HTMLButtonElement;
     private readonly attach: HTMLButtonElement;
@@ -176,6 +178,7 @@ export class FxpComposer {
     dispose(): void {
         cancelAnimationFrame(this.frame);
         this.observer.disconnect();
+        this.publishers.dispose();
         this.formatter.dispose();
         this.wizard.dispose();
         this.style.remove();
@@ -231,6 +234,7 @@ export class FxpComposer {
     }
     private reconcile(): void {
         this.frame = 0;
+        this.publishers.sync();
         const active = eligibleEditor(document.activeElement);
         if (active) this.editor = active;
         const editor = this.editor;
@@ -240,6 +244,7 @@ export class FxpComposer {
             this.hide();
             return;
         }
+        if (this.publishers.has(editor)) { this.hide(); return; }
         const rect = editor.getBoundingClientRect();
         const v = viewport();
         if (rect.bottom <= v.y || rect.top >= v.y + v.height) { this.hide(); return; }
@@ -257,6 +262,13 @@ export class FxpComposer {
         const y = above >= v.y + 8 ? above : Math.max(v.y + 8, Math.min(below, v.y + v.height - height - 8));
         this.launcher.style.left = x + 'px';
         this.launcher.style.top = y + 'px';
+    }
+    private openPublisher(editor: HTMLTextAreaElement, action: 'format' | 'attach'): void {
+        if (eligibleEditor(editor) !== editor) return;
+        this.editor = editor;
+        this.saved = snapshot(editor);
+        if (action === 'format') this.openFormat();
+        else this.openAttachment();
     }
     private capture(): Snapshot | null {
         const editor = this.editor;

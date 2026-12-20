@@ -7,7 +7,7 @@ import { PhotoResolver } from './photos.ts';
 const NAMES = '.post-author, .comment-author, .profile-name, .profile-name a, .js_user-popover > a, .conversation .message-author, .post-title, .album-title, .character-name, .user-name, .profile-title, h1, h2, h3, h4, h5, h6';
 const CONTENT = '.post-text, .comment-text, .js_comment-text, .comment-message, .comment-body, .conversation.clearfix, .conversation .message-text, .conversation .message-content';
 const TARGETS = NAMES + ', ' + CONTENT;
-const EXCLUDED = 'script, style, textarea, input, select, button, pre, code, [contenteditable]:not([contenteditable="false"]), .fxp-rendered, .fxp-controls, .fxp-modal, .fxp-launcher, .fxp-chat-tool, .fxp-dialog, .js_readmore_toggle';
+const EXCLUDED = 'script, style, textarea, input, select, button, pre, code, [contenteditable]:not([contenteditable="false"]), .fxp-rendered, .fxp-controls, .fxp-modal, .fxp-launcher, .fxp-chat-tool, .fxp-publisher-tool, .fxp-dialog, .js_readmore_toggle';
 
 function imageNode(id: string): JSX.Element {
     return <a className="fxp-attachment" data-fxp-photo={id} href={imageReference(id)}>

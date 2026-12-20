@@ -383,3 +383,76 @@ test('small chat controls dock beside emoji and send in the active native toolba
         } finally { await page.close(); }
     }
 });
+
+test('status composer has native menu actions before focus and preserves its own draft', async () => {
+    for (const bundle of [extension, webkit]) {
+        const { page } = await fixture(bundle);
+        try {
+            await page.evaluate(() => {
+                for (const id of ['status-one', 'status-two']) {
+                    const publisher = document.createElement('div');
+                    publisher.id = id;
+                    publisher.className = 'x-form publisher';
+                    const message = document.createElement('div');
+                    message.className = 'publisher-message';
+                    const wrapper = document.createElement('div');
+                    wrapper.className = 'colored-text-wrapper';
+                    const textarea = document.createElement('textarea');
+                    textarea.value = 'A status';
+                    wrapper.append(textarea);
+                    message.append(wrapper);
+                    const slider = document.createElement('div');
+                    slider.className = 'publisher-slider';
+                    const tabs = document.createElement('div');
+                    tabs.className = 'publisher-tools-tabs';
+                    const tools = document.createElement('ul');
+                    tools.className = 'row';
+                    const native = document.createElement('li');
+                    native.className = 'col-md-6';
+                    const original = document.createElement('div');
+                    original.className = 'publisher-tools-tab js_publisher-tab';
+                    original.textContent = 'Álbum';
+                    native.append(original);
+                    tools.append(native);
+                    tabs.append(tools);
+                    const publish = document.createElement('button');
+                    publish.type = 'button';
+                    publish.className = 'js_publisher-btn';
+                    publish.textContent = 'Publicar';
+                    publish.addEventListener('click', () => { publisher.dataset.published = 'yes'; });
+                    slider.append(tabs, publish);
+                    publisher.append(message, slider);
+                    document.body.append(publisher);
+                }
+            });
+            const first = page.locator('#status-one');
+            const second = page.locator('#status-two');
+            const menu = first.locator('.publisher-tools-tabs > ul');
+            await menu.getByRole('button', { name:'Formato Aa' }).waitFor();
+            assert.equal(await menu.locator(':scope > li').count(), 3);
+            const field = first.locator('textarea');
+            await field.focus();
+            await field.evaluate((editor: HTMLTextAreaElement) => editor.setSelectionRange(2, 8));
+            await page.locator('.fxp-launcher').waitFor({ state:'hidden' });
+            await menu.getByRole('button', { name:'Formato Aa' }).click();
+            const dialog = page.getByRole('dialog', { name:'Editor de formato FicRol Plus' });
+            await dialog.getByRole('button', { name:'Negrita' }).click();
+            await dialog.getByRole('button', { name:'Aplicar al campo' }).click();
+            assert.equal(await field.inputValue(), 'A [b]status[/b]');
+            await second.getByRole('button', { name:'Adjuntar escena' }).click();
+            const wizard = page.getByRole('dialog');
+            await wizard.getByLabel('Enlace o ID de FicRol').fill('41');
+            await wizard.getByRole('button', { name:'Insertar enlace' }).click();
+            await wizard.waitFor({ state:'detached' });
+            assert.match(await second.locator('textarea').inputValue(), /https:\/\/ficrol\.com\/image\/41#fxp-img-v1/);
+            assert.equal(await field.inputValue(), 'A [b]status[/b]');
+            assert.equal(await first.getAttribute('data-published'), null);
+            assert.equal(await second.getAttribute('data-published'), null);
+            await menu.evaluate(list => {
+                for (const item of list.querySelectorAll('.fxp-publisher-tool')) item.remove();
+            });
+            await menu.getByRole('button', { name:'Formato Aa' }).waitFor();
+            assert.equal(await menu.locator('.fxp-publisher-tool').count(), 2);
+        } finally { await page.close(); }
+    }
+});
