@@ -189,6 +189,9 @@ export class InfoMenu {
         const logo = Array.from(document.querySelectorAll<HTMLElement>('.logo-wrapper > a.logo')).find(visible) ?? null;
         if (logo && this.brand.parentNode !== logo) logo.prepend(this.brand);
         if (!logo) this.brand.remove();
+        const nativeBrand = logo ? logo.querySelector<HTMLImageElement>('img:not(.ficrol-plus-header-brand)') : null;
+        const height = nativeBrand ? nativeBrand.getBoundingClientRect().height : 0;
+        if (height > 0) this.brand.style.setProperty('--ficrol-brand-height', height + 'px');
         const moved = this.links.reconcile(this.preferences.compactFooter);
         const next = Array.from(document.querySelectorAll<HTMLElement>('.navbar-wrapper > ul')).find(visible) ?? null;
         if (next !== this.nav || (next && (this.item.parentNode !== next || next.firstElementChild !== this.item)) ||
