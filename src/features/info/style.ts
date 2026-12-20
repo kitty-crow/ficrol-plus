@@ -1,14 +1,28 @@
 export const INFO_STYLE = `
+                .logo-wrapper > a.logo:has(> .ficrol-plus-header-brand) {
+                    display:inline-flex !important; align-items:center; gap:6px; white-space:nowrap;
+                }
                 .logo-wrapper > a.logo > .ficrol-plus-header-brand {
-                    display:inline-block !important; width:24px !important; height:24px !important;
-                    object-fit:contain; vertical-align:middle; margin:0 6px 0 0; flex:0 0 24px;
+                    display:block !important; width:auto !important; height:var(--ficrol-brand-height, 40px) !important;
+                    max-width:none !important; object-fit:contain; flex:0 0 auto;
                 }
-                .navbar-wrapper > ul.ficrol-footer-nav > .ficrol-footer-nav-item {
-                    display:inline-block !important; vertical-align:middle !important; min-width:0;
+                .navbar-wrapper > ul.ficrol-footer-nav {
+                    display:flex !important; flex-wrap:nowrap !important; align-items:center !important;
+                    justify-content:space-between; min-width:0; gap:0;
                 }
+                .navbar-wrapper > ul.ficrol-footer-nav::before,
+                .navbar-wrapper > ul.ficrol-footer-nav::after { display:none !important; }
+                .navbar-wrapper > ul.ficrol-footer-nav > li {
+                    float:none !important; flex:1 1 auto; min-width:0 !important; margin-inline:0 !important;
+                }
+                .navbar-wrapper > ul.ficrol-footer-nav > li > a,
                 .navbar-wrapper > ul.ficrol-footer-nav > .ficrol-footer-nav-item > button {
-                    display:inline-flex !important; vertical-align:middle !important; margin:0 auto;
+                    display:flex !important; align-items:center; justify-content:center;
+                    padding-inline:4px !important; margin:0 auto; max-width:100%;
                 }
+                .navbar-wrapper > ul.ficrol-footer-nav > li:has(> .user-menu) { flex:0 0 auto !important; }
+                .navbar-wrapper > ul.ficrol-footer-nav > .ficrol-footer-nav-item { flex:1 1 0; }
+                .navbar-wrapper > ul.ficrol-footer-nav > .ficrol-footer-nav-item > button { width:100%; }
                 .ficrol-footer-nav-item > button, #ficrol-footer-fallback {
                     display:flex; align-items:center; justify-content:center; width:44px; height:44px;
                     max-width:100%; padding:0; border:0; border-radius:12px;
