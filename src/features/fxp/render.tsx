@@ -46,6 +46,10 @@ const STYLE = `
 .fxp-spoiler {display:block;}
 `;
 
+function renderedSource(source: string, nodes: FxpNode[]): DocumentFragment {
+    return render2Frag(<span className="fxp-rendered" data-fxp-source={source}>{nodes.map(nodeView)}</span>);
+}
+
 function renderOtherText(root: Element): void {
     if (root.closest(EXCLUDED)) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -57,7 +61,7 @@ function renderOtherText(root: Element): void {
         const parent = text.parentElement;
         if (!parent || parent.closest(EXCLUDED + ',form,nav,header,footer,label,option,[role=menu]') || parent.closest(TARGETS)) continue;
         const parsed = parseMarkup(text.data, false);
-        if (parsed.changed) text.replaceWith(render2Frag(<span className="fxp-rendered">{parsed.nodes.map(nodeView)}</span>));
+        if (parsed.changed) text.replaceWith(renderedSource(text.data, parsed.nodes));
     }
 }
 
@@ -77,7 +81,21 @@ export class FxpRenderer {
     private readonly pending = new Set<Element>();
     private frame = 0;
 
+    private readonly beforeEdit = (event: MouseEvent): void => {
+        if (!(event.target instanceof Element)) return;
+        const control = event.target.closest('a,button,[role=button],.dropdown-item');
+        if (!control) return;
+        const identity = [control.className, control.getAttribute('data-url'), control.getAttribute('aria-label'), control.textContent].join(' ');
+        if (!/edit|editar|modificar/i.test(identity)) return;
+        const scope = control.closest('.comment,.comment-item,.post,.post-item,[data-post-id],[data-comment-id]') ?? document.body;
+        for (const rendered of scope.querySelectorAll('[data-fxp-source]')) {
+            const source = rendered.getAttribute('data-fxp-source');
+            if (source !== null) rendered.replaceWith(document.createTextNode(source));
+        }
+    };
+
     constructor() {
+        document.addEventListener('click', this.beforeEdit, true);
         this.style.textContent = STYLE;
         document.head.append(this.style);
         this.scan(document.body);
@@ -85,6 +103,7 @@ export class FxpRenderer {
     }
 
     dispose(): void {
+        document.removeEventListener('click', this.beforeEdit, true);
         this.mutations.disconnect();
         this.viewport.disconnect();
         cancelAnimationFrame(this.frame);
@@ -138,7 +157,7 @@ export class FxpRenderer {
         for (const anchor of target.querySelectorAll<HTMLAnchorElement>('a[href]')) {
             if (anchor.closest(EXCLUDED) || anchor.closest(NAMES)) continue;
             const id = markedPhotoId(anchor.href);
-            if (id) anchor.replaceWith(render2Frag(<span className="fxp-rendered">{imageNode(id)}</span>));
+            if (id) anchor.replaceWith(renderedSource(anchor.href, [{ kind: 'image', id }]));
         }
     }
 
@@ -148,7 +167,7 @@ export class FxpRenderer {
         if (!namesOnly && parent.closest('a')) return;
         const result = parseMarkup(text.data, !namesOnly && !parent.closest('a'));
         if (!result.changed) return;
-        text.replaceWith(render2Frag(<span className="fxp-rendered">{result.nodes.map(nodeView)}</span>));
+        text.replaceWith(renderedSource(text.data, result.nodes));
     }
 
     private watch(anchor: HTMLAnchorElement): void {
