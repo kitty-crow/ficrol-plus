@@ -46,3 +46,9 @@ Code Guards is a pinned Git submodule. Its native CPU mode persists completed co
 [Module documentation](docs/index.md) · [Swift embedding](docs/embedding.md) · [Fox markup and album attachments](docs/fxp.md)
 
 FicRol Plus! is independent of FicRol and is not an official product.
+
+## Project website and privacy
+
+[Website](https://kitty-crow.github.io/ficrol-plus/) · [FAQ](https://kitty-crow.github.io/ficrol-plus/faq/) · [Política de privacidad (español)](https://kitty-crow.github.io/ficrol-plus/privacy/)
+
+The Pages site is built independently from the extension using the pinned `vendor/pages` submodule. Install Bun 1.3.14 or later, initialise `vendor/pages`, and run `npm ci`, `npm run site:check` and `npm run site:build`. `npm run site:dev` serves the generated `site/` directory. The displayed version is read from the package metadata copied on build. The Pages workflow deploys only the site artefact; no generated JavaScript is committed. The `vendor` and build output directories are excluded from the extension's Code Guards project.

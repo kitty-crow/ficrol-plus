@@ -1,3 +1,7 @@
 [submodule "vendor/code-guards"]
 	path = vendor/code-guards
 	url = https://github.com/kitty-crow/code-guards.git
+
+[submodule "vendor/pages"]
+	path = vendor/pages
+	url = https://github.com/kitty-crow/github-pages-template.git

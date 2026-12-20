@@ -15,7 +15,10 @@
     "guards": "node scripts/guards.mts",
     "verify": "npm run build && npm run test:package && npm test && npm run test:browser && npm run guards",
     "bundle": "node scripts/build.mts",
-    "test:package": "node --test tests/package.build.mts"
+    "test:package": "node --test tests/package.build.mts",
+    "site:check": "bun vendor/pages/src/cli.ts check pages.config.ts",
+    "site:build": "bun vendor/pages/src/cli.ts build pages.config.ts",
+    "site:dev": "bun vendor/pages/src/serve.ts site"
   },
   "dependencies": {
     "react": "19.2.4",

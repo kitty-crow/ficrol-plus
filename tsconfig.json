@@ -37,6 +37,8 @@
   "exclude": [
     "dist",
     "vendor",
-    "node_modules"
+    "node_modules",
+    "site",
+    ".pages-cache"
   ]
 }

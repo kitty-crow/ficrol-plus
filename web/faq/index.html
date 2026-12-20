@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="description" content="Información sobre instalación, formato, imágenes y compatibilidad.">
+  <meta name="theme-color" content="#f5f6f8">
+  <title>Preguntas frecuentes · FicRol Plus!</title>
+  <!-- pages:head -->
+  <link rel="icon" href="../assets/ficrol-plus.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body class="pages-body">
+  <a class="pages-skip" href="#content">Saltar al contenido</a>
+  <header class="pages-header" data-pages-header>
+    <div class="pages-header__inner">
+      <a class="pages-brand" href="../" aria-label="FicRol Plus! Inicio">
+        <img src="../assets/ficrol-plus.svg" alt=""><span>FicRol Plus!</span>
+      </a>
+      <nav class="pages-nav" aria-label="Navegación principal">
+        <a href="../">Inicio</a>
+        <a href="../faq/" aria-current="page">FAQ</a>
+        <a href="../privacy/">Privacidad</a>
+        <a href="../readme/">README</a>
+      </nav>
+      <button class="pages-theme" type="button" data-theme-toggle aria-label="Cambiar tema" aria-pressed="false">
+        <span class="pages-theme__track" aria-hidden="true"><span class="pages-theme__thumb"></span></span>
+        <span data-theme-label aria-hidden="true">☀️</span>
+      </button>
+    </div>
+  </header>
+  <main id="content" class="pages-main">
+    <h1>Preguntas frecuentes</h1>
+    <section class="pages-panel faq" id="instalar">
+      <h2>Instalación y compatibilidad</h2>
+      <details open><summary>¿Cómo instalo FicRol Plus!?</summary><p>Consulta el <a href="https://github.com/kitty-crow/ficrol-plus#build-and-install">README del repositorio</a> para compilar la extensión y cargar la carpeta <code>dist/extension/</code> en el administrador de extensiones de tu navegador. En Chrome y Brave se usa el modo de desarrollador. No se anuncia disponibilidad en tiendas hasta que la publicación esté confirmada.</p></details>
+      <details><summary>¿Con qué navegadores funciona?</summary><p>El proyecto usa un manifiesto WebExtension independiente del proveedor. Puede cargarse en navegadores Chromium compatibles; Firefox permite la instalación temporal. Safari requiere su empaquetado y firma propios. No todas las plataformas han sido probadas.</p></details>
+      <details><summary>¿Necesito otra cuenta?</summary><p>No. La extensión utiliza FicRol con tu sesión habitual y no ofrece un servicio de cuentas independiente.</p></details>
+    </section>
+    <section class="pages-panel faq">
+      <h2>Formato e imágenes</h2>
+      <details><summary>¿Cómo doy formato a un texto?</summary><p>Selecciona el texto en un campo compatible y abre Formato Aa. El editor ofrece estilos, colores, degradados, tamaños y una vista previa. También admite etiquetas FXP y un subconjunto seguro de HTML/XML. Consulta la <a href="https://github.com/kitty-crow/ficrol-plus/blob/main/docs/fxp.md">sintaxis de Fox Markup</a>.</p></details>
+      <details><summary>¿Qué ven las personas sin la extensión?</summary><p>El texto con sus etiquetas originales y, en el caso de imágenes, un enlace normal a FicRol. Las mejoras visuales se aplican localmente cuando la extensión está activa.</p></details>
+      <details><summary>¿Las imágenes de un chat privado son privadas?</summary><p><strong>No.</strong> Las imágenes se guardan en un álbum público de FicRol, incluso si compartes el enlace en un chat privado. Ocultar del perfil no restringe el acceso. No adjuntes contenido confidencial.</p></details>
+      <details><summary>¿Qué ocurre si no se puede subir u ocultar una imagen?</summary><p>La extensión intenta reconocer los controles nativos de FicRol. Si no puede confirmar el resultado, usa el formulario de FicRol manualmente, oculta la imagen del perfil y pega su enlace en el asistente.</p></details>
+    </section>
+    <section class="pages-panel faq">
+      <h2>Privacidad y soporte</h2>
+      <details><summary>¿Se envían mis conversaciones a Kitty Crow?</summary><p>No. El formato y la interfaz se procesan en tu navegador. Las imágenes seleccionadas se suben al propio FicRol. Lee la <a href="../privacy/">política de privacidad</a> para más información.</p></details>
+      <details><summary>¿La extensión bloquea publicidad?</summary><p>No. FicRol Plus! no incluye funciones para bloquear publicidad ni eludir sus controles.</p></details>
+      <details><summary>¿Dónde informo de un error?</summary><p>Abre una incidencia en <a href="https://github.com/kitty-crow/ficrol-plus/issues">GitHub</a>. No incluyas conversaciones privadas, contraseñas ni datos personales.</p></details>
+    </section>
+  </main>
+  <footer class="pages-footer">
+    <span>FicRol Plus! <span data-version>v…</span> · <a href="https://kittycrow.dev">Kitty Crow</a></span>
+    <span data-pages-footer-links><a href="../privacy/">Privacidad</a> · <a href="https://github.com/kitty-crow/ficrol-plus">GitHub</a></span>
+  </footer>
+  <!-- pages:body -->
+</body>
+</html>

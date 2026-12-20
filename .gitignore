@@ -4,3 +4,5 @@ dist/
 *.tsbuildinfo
 playwright-report/
 test-results/
+site/
+.pages-cache/
