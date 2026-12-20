@@ -40,6 +40,11 @@ interface Modal {
     status: HTMLElement;
     release: () => void;
 }
+function setPaletteColour(modal: Modal, colour: string): void {
+    const input = modal.dialog.querySelector<HTMLInputElement>('[name=colour]');
+    if (input) input.value = colour;
+}
+
 export class FormatEditor {
     private readonly style = document.createElement('style');
     private modal: Modal | null = null;
@@ -112,7 +117,7 @@ export class FormatEditor {
         document.body.append(fragment);
         this.modal = { dialog, draft, preview, syntax, status, release: bindModal(dialog, source.anchor) };
         dialog.addEventListener('cancel', event => { event.preventDefault(); this.close(); });
-        dialog.addEventListener('close', () => { if (this.modal?.dialog === dialog) this.close(); });
+        dialog.addEventListener('close', () => { if (this.modal !== null && this.modal.dialog === dialog) this.close(); });
         dialog.addEventListener('click', event => this.click(event));
         draft.addEventListener('input', () => this.update());
         syntax.addEventListener('change', () => { this.preferred = syntax.value === 'xml' ? 'xml' : 'bb'; });
@@ -124,13 +129,13 @@ export class FormatEditor {
     dispose(): void { this.close(); this.style.remove(); }
     private close(): void {
         const previous = this.modal;
-        const anchor = this.source?.anchor;
+        const anchor = this.source ? this.source.anchor : null;
         this.modal = null;
         this.source = null;
-        previous?.release();
-        if (previous?.dialog.open) previous.dialog.close();
-        previous?.dialog.remove();
-        if (anchor?.isConnected) anchor.focus({ preventScroll:true });
+        if (previous) previous.release();
+        if (previous && previous.dialog.open) previous.dialog.close();
+        if (previous) previous.dialog.remove();
+        if (anchor && anchor.isConnected) anchor.focus({ preventScroll:true });
     }
     private update(): void {
         const modal = this.modal;
@@ -139,7 +144,9 @@ export class FormatEditor {
         modal.preview.replaceChildren(render2Frag(<>{parsed.nodes.map(nodeView)}</>));
     }
     private value(name: string): string {
-        return this.modal?.dialog.querySelector<HTMLInputElement | HTMLSelectElement>('[name="' + name + '"]')?.value ?? '';
+        if (!this.modal) return '';
+        const input = this.modal.dialog.querySelector<HTMLInputElement | HTMLSelectElement>('[name="' + name + '"]');
+        return input ? input.value : '';
     }
     private markValue(mark: Mark): string {
         switch (mark) {
@@ -150,8 +157,8 @@ export class FormatEditor {
         }
     }
     private edit(transform: (text: string) => string): void {
-        const draft = this.modal?.draft;
-        if (!draft) return;
+        if (!this.modal) return;
+        const draft = this.modal.draft;
         const all = draft.selectionStart === draft.selectionEnd;
         const start = all ? 0 : draft.selectionStart;
         const end = all ? draft.value.length : draft.selectionEnd;
@@ -163,22 +170,22 @@ export class FormatEditor {
     private click(event: MouseEvent): void {
         if (!event.isTrusted || !(event.target instanceof Element) || !this.modal) return;
         const button = event.target.closest('button');
-        const colour = button?.dataset.colour;
+        if (!button) return;
+        const colour = button.getAttribute('data-colour');
         if (colour && PALETTE.some(value => value === colour)) {
-            const input = this.modal.dialog.querySelector<HTMLInputElement>('[name=colour]');
-            if (input) input.value = colour;
+            setPaletteColour(this.modal, colour);
             const [open, close] = wrappers('color', colour, this.modal.syntax.value === 'xml' ? 'xml' : 'bb');
             this.edit(text => open + text + close);
             return;
         }
-        const mark = button?.dataset.mark;
+        const mark = button.getAttribute('data-mark');
         if (mark && ['b','i','u','s','sup','sub','color','highlight','gradient','font','size','spoiler'].includes(mark)) {
             const typed = mark as Mark;
             const [open, close] = wrappers(typed, this.markValue(typed), this.modal.syntax.value === 'xml' ? 'xml' : 'bb');
             this.edit(text => text.startsWith(open) && text.endsWith(close) ? text.slice(open.length, -close.length) : open + text + close);
             return;
         }
-        switch (button?.dataset.action) {
+        switch (button.getAttribute('data-action')) {
             case 'cancel': this.close(); return;
             case 'clear': this.edit(removeFormatting); return;
             case 'whole':

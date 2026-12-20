@@ -1,5 +1,7 @@
 # FicRol Plus!
 
+<img src="assets/ficrol-plus.svg" alt="FicRol Plus logo" width="128" height="128">
+
 An unofficial, browser-independent enhancement layer for [FicRol](https://ficrol.com/). The same strict TypeScript and TSX source produces a WebExtension and a script for embedding in an application with WebKit. It operates only on first-party FicRol pages and leaves advertisements and authentication alone, and uses the site's native upload workflow only at the user's request.
 
 ## Build and install
@@ -15,7 +17,7 @@ npm run build
 
 - `dist/extension/` is the portable unpacked Manifest V3 extension. Load this directory in a compatible browser's developer extension manager (Firefox accepts its manifest as a temporary add-on). Safari requires its normal WebExtension application packaging and signing; the same extension assets are the input to that process.
 - `dist/webkit/ficrol-plus.js` is a self-contained, document-end script for WKWebView. It does not depend on WebExtension APIs. See [embedding](docs/embedding.md).
-- Compiled JavaScript is generated, not committed. All maintained code, tools and tests use TypeScript (.ts, .tsx, .mts).
+- The original SVG is the shared logo. The build automatically generates standard PNG icon sizes for browsers that cannot use SVG manifest icons. Compiled JavaScript is generated, not committed. All maintained code, tools and tests use TypeScript (.ts, .tsx, .mts).
 
 ## Functionality
 
@@ -31,6 +33,7 @@ npm run build
 
 ```sh
 npm run build
+npm run test:package
 npm test
 npx playwright install chromium
 npm run test:browser

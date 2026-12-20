@@ -1,19 +1,22 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import type { Browser, Page } from 'playwright';
 
 const fixture = await readFile(new URL('./fixtures/chat.html', import.meta.url), 'utf8');
-const extension = new URL('../dist/extension/content.js', import.meta.url).pathname;
-const webkit = new URL('../dist/webkit/ficrol-plus.js', import.meta.url).pathname;
+const extension = fileURLToPath(new URL('../dist/extension/content.js', import.meta.url));
+const webkit = fileURLToPath(new URL('../dist/webkit/ficrol-plus.js', import.meta.url));
 let browser: Browser;
+let launched = false;
 
 before(async () => {
-    const path = process.env.CHROMIUM_EXECUTABLE;
+    const path = process.env.CHROMIUM_EXECUTABLE ?? null;
     browser = await chromium.launch(path ? { executablePath: path, args: ['--no-sandbox', '--disable-dev-shm-usage'] } : {});
+    launched = true;
 });
-after(async () => { await browser?.close(); });
+after(async () => { if (launched) await browser.close(); });
 
 async function pageFixture(bundle: string, origin = 'https://ficrol.com'): Promise<Page> {
     const page = await browser.newPage({ viewport: { width: 393, height: 757 } });
@@ -97,6 +100,9 @@ test('chat details, compact footer and advertisement visibility', async () => {
         const info = page.getByRole('button', { name: 'Información y enlaces de FicRol' });
         await info.click();
         assert.equal(await page.getByRole('link', { name: 'Condiciones' }).isVisible(), true);
+        const brand = page.getByRole('img', { name: 'FicRol Plus' });
+        await brand.waitFor();
+        assert.ok(await brand.evaluate((image: HTMLImageElement) => image.naturalWidth > 0));
         await page.getByLabel('Mostrar aviso de cifrado').uncheck();
         await page.locator('.js_chat-privacy-banner').waitFor({ state: 'hidden' });
         await page.getByLabel('Menú de información compacto').uncheck();
@@ -120,13 +126,17 @@ test('Swift bundle requests UserDefaults and supports the existing native bridge
             } } } };
         });
         await page.addScriptTag({ path: webkit });
-        await page.waitForFunction(() => document.body.dataset.nativeAction === 'chatAutoScroll');
-        await page.evaluate(() => window.ficrolChatScroll?.setShowEncryptionNotice(false));
+        await page.waitForFunction(() => document.body.getAttribute('data-native-action') === 'chatAutoScroll');
+        await page.evaluate(() => {
+            const bridge = window.ficrolChatScroll ?? null;
+            if (!bridge) throw new Error('Missing native chat bridge');
+            bridge.setShowEncryptionNotice(false);
+        });
         await page.getByRole('button', { name: 'Mostrar detalles' }).click();
         assert.equal(await page.locator('.js_chat-privacy-banner').isVisible(), false);
         await page.getByRole('button', { name: 'Información y enlaces de FicRol' }).click();
         await page.getByRole('button', { name: 'Ajustes de la aplicación' }).click();
-        assert.equal(await page.evaluate(() => document.body.dataset.nativeAction), 'open');
+        assert.equal(await page.evaluate(() => document.body.getAttribute('data-native-action')), 'open');
     } finally { await page.close(); }
 });
 

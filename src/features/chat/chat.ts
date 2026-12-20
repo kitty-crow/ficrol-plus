@@ -12,10 +12,12 @@ const SELECTOR = 'body.n_chat .js_conversation-container .panel-messages .chat-c
 function findChat(): ChatElements | null {
     for (const history of document.querySelectorAll<HTMLElement>(SELECTOR)) {
         const panel = history.closest<HTMLElement>('.panel-messages');
-        const composer = panel?.querySelector<HTMLElement>('.chat-form');
+        if (!panel) continue;
+        const composer = panel.querySelector<HTMLElement>('.chat-form');
         const body = history.parentElement;
         const rect = history.getBoundingClientRect();
-        if (panel && composer && body && rect.width > 0 && rect.right > 0 && rect.left < innerWidth &&
+        if (!composer || !body) continue;
+        if (rect.width > 0 && rect.right > 0 && rect.left < innerWidth &&
             getComputedStyle(history).display !== 'none' && visible(composer)) {
             return { history, panel, composer, body };
         }
@@ -55,8 +57,8 @@ export class Chat {
         document.addEventListener('click', this.onClick, true);
         window.addEventListener('resize', this.schedule);
         window.addEventListener('load', this.schedule, true);
-        window.visualViewport?.addEventListener('resize', this.schedule);
-        window.visualViewport?.addEventListener('scroll', this.schedule);
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', this.schedule);
+        if (window.visualViewport) window.visualViewport.addEventListener('scroll', this.schedule);
         this.schedule();
     }
 
@@ -73,8 +75,8 @@ export class Chat {
         document.removeEventListener('click', this.onClick, true);
         window.removeEventListener('resize', this.schedule);
         window.removeEventListener('load', this.schedule, true);
-        window.visualViewport?.removeEventListener('resize', this.schedule);
-        window.visualViewport?.removeEventListener('scroll', this.schedule);
+        if (window.visualViewport) window.visualViewport.removeEventListener('resize', this.schedule);
+        if (window.visualViewport) window.visualViewport.removeEventListener('scroll', this.schedule);
     }
 
     private readonly onClick = (event: MouseEvent): void => {
@@ -92,7 +94,7 @@ export class Chat {
         if (!this.active) return;
         const history = this.active.history;
         const ids = messages(history);
-        if (ids.length !== this.previous.length || ids.some((id, i) => id !== this.previous[i])) return;
+        if (ids.length !== this.previous.length || ids.some((id, i) => id !== (this.previous[i] ?? null))) return;
         this.lastTop = history.scrollTop;
         this.pinned = atBottom(history);
     };
@@ -138,7 +140,7 @@ export class Chat {
             this.reset = false;
             return;
         }
-        const changed = elements.history !== this.active?.history || elements.panel !== this.active.panel ||
+        const changed = !this.active || elements.history !== this.active.history || elements.panel !== this.active.panel ||
             elements.composer !== this.active.composer || elements.body !== this.active.body;
         if (changed) this.attach(elements);
         const ids = messages(elements.history);

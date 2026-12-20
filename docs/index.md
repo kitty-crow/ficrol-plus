@@ -35,3 +35,5 @@ Shared source and adapters:
 - [Embedding](embedding.md)
 - [Verification and cache](verification.md)
 - [Fox markup and album attachments](fxp.md)
+
+- [JSON decoding](modules/core/json.md)

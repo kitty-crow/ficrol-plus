@@ -1,3 +1,4 @@
+import { decodeJSON } from '../core/json.ts';
 import { DEFAULT_PREFERENCES, normalisePreferences } from '../core/preferences.ts';
 import type { Platform, Preferences } from '../core/preferences.ts';
 
@@ -9,9 +10,9 @@ function read(): Preferences {
     const fallback = { ...DEFAULT_PREFERENCES, compactFooter: matchMedia('(max-width: 767px)').matches };
     try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        return raw === null ? fallback : normalisePreferences(JSON.parse(raw), fallback);
-    } catch (error) {
-        console.warn('FicRol Plus could not read preferences', error);
+        return raw === null ? fallback : normalisePreferences(decodeJSON(raw), fallback);
+    } catch {
+        console.warn('FicRol Plus could not read preferences');
         return fallback;
     }
 }
@@ -22,17 +23,17 @@ export function browserPlatform(version: string): Platform {
     return {
         name: 'FicRol Plus!',
         version,
-        getPreferences: () => ({ ...current }),
-        savePreferences(preferences) {
+        getPreferences: (): Preferences => ({ ...current }),
+        savePreferences(preferences: Preferences): void {
             current = { ...preferences };
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
-            } catch (error) {
-                console.warn('FicRol Plus could not save preferences', error);
+            } catch {
+                console.warn('FicRol Plus could not save preferences');
             }
             for (const listener of listeners) listener({ ...current });
         },
-        onPreferences(listener) {
+        onPreferences(listener: (preferences: Preferences) => void): () => void {
             listeners.add(listener);
             const storageChanged = (event: StorageEvent): void => {
                 if (event.key !== STORAGE_KEY && event.key !== null) return;
@@ -46,6 +47,6 @@ export function browserPlatform(version: string): Platform {
             };
         },
         openNativeSettings: null,
-        ready() { /* No native handshake is required in a browser. */ }
+        ready(): void { /* No native handshake is required in a browser. */ }
     };
 }

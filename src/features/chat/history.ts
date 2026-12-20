@@ -19,16 +19,16 @@ export interface HistoryChange {
 export function classifyHistory(state: HistoryState): HistoryChange {
     const { previous, current, changed, reset, awaitingInitial } = state;
     const oldIds = new Set(previous);
-    const first = current[0];
-    const oldFirst = previous[0];
-    const tail = current.at(-1);
+    const first = current[0] ?? null;
+    const oldFirst = previous[0] ?? null;
+    const tail = current.at(-1) ?? null;
     const opening = changed || reset ||
         (previous.length > 0 && current.length > 0 && !current.some(id => oldIds.has(id)));
     const initialMessages = (awaitingInitial || opening) && current.length > 0;
     return {
         opening, initialMessages,
-        appended: tail !== undefined && !oldIds.has(tail),
-        prepended: first !== undefined && oldFirst !== undefined &&
+        appended: tail !== null && !oldIds.has(tail),
+        prepended: first !== null && oldFirst !== null &&
             first !== oldFirst && !oldIds.has(first) && current.includes(oldFirst),
         awaitingInitial: (awaitingInitial || opening) && !initialMessages
     };

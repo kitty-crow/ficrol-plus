@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const guard = join(root, 'vendor', 'code-guards');
-const cache = join(root, '.cache', 'code-guards');
+const cache = process.env.FICROL_PLUS_GUARDS_CACHE ?? join(root, '.cache', 'code-guards');
 const cli = join(guard, 'dist', 'src', 'cli.js');
 mkdirSync(cache, { recursive: true });
 if (!existsSync(join(guard, 'package.json'))) {
@@ -29,5 +29,6 @@ const run = spawnSync(process.execPath, args, {
     env: { ...process.env, CODE_GUARDS_MODEL_CACHE: join(cache, 'models'), HF_HOME: join(cache, 'huggingface'),
         CODE_GUARDS_WEBGPU_PYTHON: process.env.CODE_GUARDS_WEBGPU_PYTHON ?? 'python3' }
 });
-if (run.error) throw run.error;
+const error = run.error ?? null;
+if (error) throw error;
 process.exit(run.status ?? 1);

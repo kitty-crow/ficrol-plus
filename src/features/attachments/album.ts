@@ -10,14 +10,12 @@ export interface AlbumLocation {
 export function characterName(value: string): string | null {
     const raw = value.trim();
     if (/^[A-Za-z0-9_.-]{1,80}$/.test(raw) && raw !== '.' && raw !== '..') return raw;
-    try {
+    if (!URL.canParse(raw, SITE_ORIGIN)) return null;
+    {
         const url = new URL(raw, SITE_ORIGIN);
         if (url.origin !== SITE_ORIGIN || url.username || url.password || url.search || url.hash) return null;
         const match = /^\/character\/([A-Za-z0-9_.-]{1,80})(?:\/images)?\/?$/.exec(url.pathname);
-        return match?.[1] ?? null;
-    } catch (error) {
-        if (error instanceof TypeError) return null;
-        throw error;
+        return match ? match[1] ?? null : null;
     }
 }
 
@@ -27,17 +25,16 @@ export function albumListURL(character: string): string {
 }
 
 export function albumLocation(raw: string): AlbumLocation | null {
-    try {
+    if (!URL.canParse(raw, SITE_ORIGIN)) return null;
+    {
         const url = new URL(raw, SITE_ORIGIN);
         if (url.origin !== SITE_ORIGIN || url.username || url.password || url.search || url.hash) return null;
         const match = /^\/(?:character\/)?([A-Za-z0-9_.-]{1,80})\/album\/([1-9][0-9]{0,14})\/?$/.exec(url.pathname);
-        const character = match?.[1];
-        const id = match?.[2];
+        if (!match) return null;
+        const character = match[1] ?? null;
+        const id = match[2] ?? null;
         if (!character || !id) return null;
         return { character, id, url: SITE_ORIGIN + '/character/' + character + '/album/' + id };
-    } catch (error) {
-        if (error instanceof TypeError) return null;
-        throw error;
     }
 }
 
@@ -59,7 +56,7 @@ export function photoIds(doc: Document): Set<string> {
     const ids = new Set<string>();
     for (const link of doc.querySelectorAll<HTMLAnchorElement>('a.js_lightbox[data-id][href]')) {
         const id = photoId(link.href);
-        if (id && link.dataset.id === id) ids.add(id);
+        if (id && link.getAttribute('data-id') === id) ids.add(id);
     }
     return ids;
 }
@@ -87,15 +84,10 @@ export function createAlbumControl(doc: Document): HTMLElement | null {
         .filter(control => /^(crear (?:un )?[áa]lbum|nuevo [áa]lbum|create album|new album)$/i.test(label(control)) &&
             !control.closest('[hidden]') && control.getClientRects().length > 0 && control.getAttribute('aria-disabled') !== 'true');
     const control = candidates.length === 1 ? candidates[0] ?? null : null;
-    if (!control || control.getAttribute('target')?.startsWith('_')) return null;
+    if (!control || (control.getAttribute('target') ?? '').startsWith('_')) return null;
     const href = control.getAttribute('href');
     if (!href || href === '#') return control;
-    try {
-        return new URL(href, SITE_ORIGIN).origin === SITE_ORIGIN ? control : null;
-    } catch (error) {
-        if (error instanceof TypeError) return null;
-        throw error;
-    }
+    return URL.canParse(href, SITE_ORIGIN) && new URL(href, SITE_ORIGIN).origin === SITE_ORIGIN ? control : null;
 }
 
 interface CreationForm {
@@ -112,18 +104,14 @@ export function findCreationForm(doc: Document): CreationForm | null {
         if (form.getClientRects().length === 0 || form.closest('[hidden]')) continue;
         const title = form.querySelector<HTMLInputElement>('input[name="title"], input[name="album_title"], input[name="album_name"]');
         const privacy = form.querySelector<HTMLSelectElement>('select[name="privacy"], select[name="album_privacy"]');
-        const option = privacy && Array.from(privacy.options).find(item => /^(p[úu]blico|public)$/i.test(item.textContent.trim()));
+        const option = privacy ? Array.from(privacy.options).find(item => /^(p[úu]blico|public)$/i.test(item.textContent.trim())) ?? null : null;
         const submit = Array.from(form.querySelectorAll<HTMLElement>('button[type="submit"], input[type="submit"]'))
-            .find(item => /^(crear(?: [áa]lbum)?|create(?: album)?)$/i.test(label(item) || item.getAttribute('value') || ''));
+            .find(item => /^(crear(?: [áa]lbum)?|create(?: album)?)$/i.test(label(item) || item.getAttribute('value') || '')) ?? null;
         if (!title || !privacy || !option || !submit || title.disabled || privacy.disabled || option.disabled ||
             submit.hasAttribute('disabled') || form.target || submit.hasAttribute('formtarget') ||
             submit.hasAttribute('formmethod') || form.method.toLowerCase() !== 'post') continue;
-        try {
-            if (new URL(submit.getAttribute('formaction') || form.getAttribute('action') || doc.URL, doc.URL).origin !== SITE_ORIGIN) continue;
-        } catch (error) {
-            if (error instanceof TypeError) continue;
-            throw error;
-        }
+        const destination = submit.getAttribute('formaction') || form.getAttribute('action') || doc.URL;
+        if (!URL.canParse(destination, doc.URL) || new URL(destination, doc.URL).origin !== SITE_ORIGIN) continue;
         candidates.push({ title, privacy, publicValue: option.value, submit });
     }
     return candidates.length === 1 ? candidates[0] ?? null : null;
@@ -154,7 +142,7 @@ export function markUploadHidden(input: HTMLInputElement): 'marked' | 'missing' 
     const options = Array.from(form.querySelectorAll<HTMLInputElement>('input[type=checkbox]'))
         .filter(option => HIDE.test(checkboxLabel(option)));
     if (!options.length) return 'missing';
-    const option = options.length === 1 ? options[0] : null;
+    const option = options.length === 1 ? options[0] ?? null : null;
     if (!option || option.disabled) return 'failed';
     if (!option.checked) option.click();
     return option.checked ? 'marked' : 'failed';
@@ -164,7 +152,7 @@ export type HideControl = { kind:'hidden' } | { kind:'action' | 'menu'; element:
 function photoScope(doc: Document, id: string): ParentNode | null {
     const detail = photoId(doc.URL) === id;
     const link = Array.from(doc.querySelectorAll<HTMLAnchorElement>('a.js_lightbox[data-id][href]'))
-        .find(item => photoId(item.href) === id && item.dataset.id === id);
+        .find(item => photoId(item.href) === id && item.getAttribute('data-id') === id) ?? null;
     if (!link) return null;
     for (let node = link.parentElement; node && node !== doc.body; node = node.parentElement) {
         const ids = Array.from(node.querySelectorAll<HTMLAnchorElement>('a.js_lightbox[data-id][href]')).map(item => photoId(item.href));
@@ -175,11 +163,10 @@ function photoScope(doc: Document, id: string): ParentNode | null {
 }
 function safeAction(element: HTMLElement): boolean {
     if (element.getAttribute('aria-disabled') === 'true' || element.hasAttribute('disabled') ||
-        element.getAttribute('target')?.startsWith('_')) return false;
+        (element.getAttribute('target') ?? '').startsWith('_')) return false;
     const href = element.getAttribute('href');
     if (!href || href === '#') return true;
-    try { return new URL(href, SITE_ORIGIN).origin === SITE_ORIGIN; }
-    catch (error) { if (error instanceof TypeError) return false; throw error; }
+    return URL.canParse(href, SITE_ORIGIN) && new URL(href, SITE_ORIGIN).origin === SITE_ORIGIN;
 }
 /** Locate the new photo's exact native action, never a global profile setting. */
 export function profileHideControl(doc: Document, id: string): HideControl {
@@ -192,10 +179,10 @@ export function profileHideControl(doc: Document, id: string): HideControl {
     const show = controls.filter(item => matches(item, SHOW));
     const hide = controls.filter(item => matches(item, HIDE));
     if (show.length === 1 && !hide.length) return { kind:'hidden' };
-    const action = hide.length === 1 && !show.length ? hide[0] : null;
+    const action = hide.length === 1 && !show.length ? hide[0] ?? null : null;
     if (!action) return { kind:'missing' };
     if (action.getClientRects().length > 0) return { kind:'action', element:action };
     const menu = action.closest('.dropdown,.btn-group,[role=menu]');
-    const toggle = menu?.querySelector<HTMLElement>('.dropdown-toggle,[aria-haspopup=menu],[data-toggle=dropdown],[data-bs-toggle=dropdown]');
+    const toggle = menu ? menu.querySelector<HTMLElement>('.dropdown-toggle,[aria-haspopup=menu],[data-toggle=dropdown],[data-bs-toggle=dropdown]') : null;
     return toggle && safeAction(toggle) && toggle.getClientRects().length > 0 ? { kind:'menu', element:toggle } : { kind:'missing' };
 }

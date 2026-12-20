@@ -9,9 +9,9 @@ export class ChatDetails {
     constructor(private readonly schedule: () => void) {}
 
     clear(): void {
-        this.container?.classList.remove('ficrol-chat-collapsed', 'ficrol-chat-expanded', 'ficrol-chat-no-notice');
-        this.backRow?.classList.remove('ficrol-chat-back');
-        this.button?.remove();
+        if (this.container) this.container.classList.remove('ficrol-chat-collapsed', 'ficrol-chat-expanded', 'ficrol-chat-no-notice');
+        if (this.backRow) this.backRow.classList.remove('ficrol-chat-back');
+        if (this.button) this.button.remove();
         this.container = null;
         this.button = null;
         this.backRow = null;
@@ -41,21 +41,18 @@ export class ChatDetails {
     sync(panel: HTMLElement, showNotice: boolean): void {
         const container = panel.closest<HTMLElement>('.js_conversation-container');
         const header = panel.querySelector<HTMLElement>(':scope > .card-header');
-        const title = container?.querySelector(':scope > .chat-custom-title-bar');
+        const title = container ? container.querySelector(':scope > .chat-custom-title-bar') : null;
         if (!container || !header || !title) {
             this.clear();
             return;
         }
-        if (container !== this.container || !this.button?.isConnected || !header.contains(this.button)) {
+        if (container !== this.container || !this.button || !this.button.isConnected || !header.contains(this.button)) {
             this.attach(container, header);
         }
-        const back = container.querySelector('.js_messages-back-to-list')?.parentElement;
-        const nextBack = back?.parentElement === container ? back : null;
-        if (nextBack !== this.backRow) {
-            this.backRow?.classList.remove('ficrol-chat-back');
-            this.backRow = nextBack;
-            this.backRow?.classList.add('ficrol-chat-back');
-        }
+        const backLink = container.querySelector('.js_messages-back-to-list');
+        const back = backLink ? backLink.parentElement : null;
+        const nextBack = back && back.parentElement === container ? back : null;
+        this.updateBackRow(nextBack);
         const label = this.expanded ? 'Ocultar detalles' : 'Mostrar detalles';
         const button = this.button;
         if (button && button.getAttribute('aria-label') !== label) {
@@ -67,6 +64,13 @@ export class ChatDetails {
         this.toggle(container, 'ficrol-chat-collapsed', !this.expanded);
         this.toggle(container, 'ficrol-chat-expanded', this.expanded);
         this.toggle(container, 'ficrol-chat-no-notice', !showNotice);
+    }
+
+    private updateBackRow(nextBack: HTMLElement | null): void {
+        if (nextBack === this.backRow) return;
+        if (this.backRow) this.backRow.classList.remove('ficrol-chat-back');
+        this.backRow = nextBack;
+        if (nextBack) nextBack.classList.add('ficrol-chat-back');
     }
 
     private toggle(container: HTMLElement, name: string, enabled: boolean): void {

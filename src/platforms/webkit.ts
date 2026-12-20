@@ -4,18 +4,18 @@ import type { Platform, Preferences } from '../core/preferences.ts';
 type NativeAction = 'open' | 'chatAutoScroll';
 
 interface WebKitBridge {
-    messageHandlers?: { ficrolNativeSettings?: { postMessage(action: NativeAction): void } };
+    messageHandlers: { ficrolNativeSettings: { postMessage(action: NativeAction): void } | null } | null;
 }
 
 declare global {
     interface Window {
-        webkit?: WebKitBridge;
-        ficrolChatScroll?: {
+        webkit: WebKitBridge | null;
+        ficrolChatScroll: {
             setAutoScroll(enabled: boolean): void;
             setShowEncryptionNotice(enabled: boolean): void;
-        };
-        ficrolPlus?: { setPreferences(preferences: Partial<Preferences>): void };
-        ficrolPlusVersion?: string;
+        } | null;
+        ficrolPlus: { setPreferences(preferences: Partial<Preferences>): void } | null;
+        ficrolPlusVersion: string | null;
     }
 }
 
@@ -28,12 +28,15 @@ export function webkitPlatform(version: string): Platform {
         for (const listener of listeners) listener({ ...preferences });
     }
     function post(action: NativeAction): void {
-        window.webkit?.messageHandlers?.ficrolNativeSettings?.postMessage(action);
+        const bridge = window.webkit ?? null;
+        const handlers = bridge ? bridge.messageHandlers ?? null : null;
+        const settings = handlers ? handlers.ficrolNativeSettings ?? null : null;
+        if (settings) settings.postMessage(action);
     }
     // Existing Swift bridge methods remain available until Swift consumes the shared API.
     window.ficrolChatScroll = {
-        setAutoScroll: enabled => apply({ autoScroll: enabled }),
-        setShowEncryptionNotice: enabled => apply({ showEncryptionNotice: enabled })
+        setAutoScroll: (enabled: boolean): void => apply({ autoScroll: enabled }),
+        setShowEncryptionNotice: (enabled: boolean): void => apply({ showEncryptionNotice: enabled })
     };
     window.ficrolPlus = { setPreferences: apply };
     return {
@@ -41,7 +44,7 @@ export function webkitPlatform(version: string): Platform {
         version,
         getPreferences: () => ({ ...preferences }),
         savePreferences: apply,
-        onPreferences(listener) {
+        onPreferences(listener: (preferences: Preferences) => void): () => void {
             listeners.add(listener);
             return () => { listeners.delete(listener); };
         },

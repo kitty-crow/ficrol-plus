@@ -6,15 +6,13 @@ const MAX_PAGE = 4_000_000;
 const LIMIT = 80;
 
 export function safePhotoURL(raw: string): string | null {
-    try {
+    if (!URL.canParse(raw, SITE_ORIGIN)) return null;
+    {
         const url = new URL(raw, SITE_ORIGIN);
         if (url.origin !== CDN_ORIGIN || url.username || url.password || url.hash ||
             !/^\/uploads\/photos\/[a-zA-Z0-9/_-]+\.(?:png|jpe?g|gif|webp|avif)$/i.test(url.pathname) ||
             (url.search !== '' && !/^\?v=[0-9]+$/.test(url.search))) return null;
         return url.href;
-    } catch (error) {
-        if (error instanceof TypeError) return null;
-        throw error;
     }
 }
 
@@ -24,8 +22,8 @@ export function extractPhoto(html: string, id: string): string | null {
     const template = document.createElement('template');
     template.innerHTML = html;
     const anchor = Array.from(template.content.querySelectorAll<HTMLAnchorElement>('a.js_lightbox[data-id][data-image][href]'))
-        .find(link => link.dataset.id === id && photoId(link.getAttribute('href') ?? '') === id);
-    return anchor ? safePhotoURL(anchor.dataset.image ?? '') : null;
+        .find(link => link.getAttribute('data-id') === id && photoId(link.getAttribute('href') ?? '') === id) ?? null;
+    return anchor ? safePhotoURL(anchor.getAttribute('data-image') ?? '') : null;
 }
 
 async function resolvePublicPhoto(id: string): Promise<string | null> {
@@ -35,12 +33,12 @@ async function resolvePublicPhoto(id: string): Promise<string | null> {
         const response = await fetch(SITE_ORIGIN + '/image/' + id, {
             credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal: controller.signal
         });
-        if (!response.ok || !response.headers.get('content-type')?.includes('text/html')) return null;
+        if (!response.ok || !(response.headers.get('content-type') ?? '').includes('text/html')) return null;
         const length = Number(response.headers.get('content-length') ?? '0');
         if (length > MAX_PAGE) return null;
         return extractPhoto(await response.text(), id);
-    } catch (error) {
-        console.info('FicRol Plus could not resolve public photo', id, error);
+    } catch {
+        console.info('FicRol Plus could not resolve public photo', id);
         return null;
     } finally {
         window.clearTimeout(timeout);
@@ -60,7 +58,7 @@ export class PhotoResolver {
 
     resolve(id: string): Promise<string | null> {
         if (photoId(id) !== id) return Promise.resolve(null);
-        const cached = this.cache.get(id);
+        const cached = this.cache.get(id) ?? null;
         if (cached) return cached;
         if (this.cache.size >= LIMIT) return Promise.resolve(null);
         const pending = new Promise<string | null>(finish => {
@@ -73,10 +71,10 @@ export class PhotoResolver {
 
     private drain(): void {
         while (this.running < 3) {
-            const job = this.queue.shift();
+            const job = this.queue.shift() ?? null;
             if (!job) return;
             this.running += 1;
-            void this.run(job);
+            this.run(job).catch(() => job.finish(null));
         }
     }
 

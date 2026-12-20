@@ -1,3 +1,5 @@
+import type { JsonValue } from './json.ts';
+
 export interface Preferences {
     autoScroll: boolean;
     showEncryptionNotice: boolean;
@@ -10,14 +12,14 @@ export const DEFAULT_PREFERENCES: Readonly<Preferences> = {
     compactFooter: true
 };
 
-export function normalisePreferences(value: unknown, fallback: Readonly<Preferences> = DEFAULT_PREFERENCES): Preferences {
-    if (typeof value !== 'object' || value === null) return { ...fallback };
+export function normalisePreferences(value: JsonValue | Partial<Preferences>, fallback: Readonly<Preferences> = DEFAULT_PREFERENCES): Preferences {
+    const autoScroll = value && typeof value === 'object' && 'autoScroll' in value ? value.autoScroll ?? null : null;
+    const showEncryptionNotice = value && typeof value === 'object' && 'showEncryptionNotice' in value ? value.showEncryptionNotice ?? null : null;
+    const compactFooter = value && typeof value === 'object' && 'compactFooter' in value ? value.compactFooter ?? null : null;
     return {
-        autoScroll: 'autoScroll' in value && typeof value.autoScroll === 'boolean' ? value.autoScroll : fallback.autoScroll,
-        showEncryptionNotice: 'showEncryptionNotice' in value && typeof value.showEncryptionNotice === 'boolean' ?
-            value.showEncryptionNotice : fallback.showEncryptionNotice,
-        compactFooter: 'compactFooter' in value && typeof value.compactFooter === 'boolean' ?
-            value.compactFooter : fallback.compactFooter
+        autoScroll: typeof autoScroll === 'boolean' ? autoScroll : fallback.autoScroll,
+        showEncryptionNotice: typeof showEncryptionNotice === 'boolean' ? showEncryptionNotice : fallback.showEncryptionNotice,
+        compactFooter: typeof compactFooter === 'boolean' ? compactFooter : fallback.compactFooter
     };
 }
 

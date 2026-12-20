@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { JSX } from 'react';
 import { render2Frag } from '../../core/reactHelpers.tsx';
 import { imageReference, markedPhotoId, parseMarkup } from './protocol.ts';
 import type { FxpNode } from './protocol.ts';
@@ -9,13 +9,13 @@ const CONTENT = '.post-text, .comment-text, .js_comment-text, .comment-message, 
 const TARGETS = NAMES + ', ' + CONTENT;
 const EXCLUDED = 'script, style, textarea, input, select, button, pre, code, [contenteditable]:not([contenteditable="false"]), .fxp-rendered, .fxp-controls, .fxp-modal, .fxp-launcher, .fxp-dialog, .js_readmore_toggle';
 
-function imageNode(id: string): ReactElement {
+function imageNode(id: string): JSX.Element {
     return <a className="fxp-attachment" data-fxp-photo={id} href={imageReference(id)}>
         <span className="fxp-photo-label">Escena de FicRol #{id}</span>
     </a>;
 }
 
-export function nodeView(node: FxpNode, key: number): ReactElement {
+export function nodeView(node: FxpNode, key: number): JSX.Element {
     if (node.kind === 'text') return <span key={key}>{node.text}</span>;
     if (node.kind === 'image') return <span key={key}>{imageNode(node.id)}</span>;
     const children = node.children.map(nodeView);
@@ -30,7 +30,7 @@ export function nodeView(node: FxpNode, key: number): ReactElement {
         case 'highlight': return <span key={key} style={{ backgroundColor: node.value }}>{children}</span>;
         case 'color': return <span key={key} style={{ color: node.value }}>{children}</span>;
         case 'gradient': return <span key={key} className="fxp-gradient" style={{
-            color: node.value.split(',')[0], backgroundImage: 'linear-gradient(90deg,' + node.value + ')'
+            color: node.value.split(',')[0] ?? '#000000', backgroundImage: 'linear-gradient(90deg,' + node.value + ')'
         }}>{children}</span>;
         case 'font': return <span key={key} style={{ fontFamily: node.value }}>{children}</span>;
         case 'spoiler': return <details key={key} className="fxp-spoiler"><summary>Mostrar spoiler</summary>{children}</details>;
@@ -46,6 +46,22 @@ const STYLE = `
 .fxp-spoiler {display:block;}
 `;
 
+function renderOtherText(root: Element): void {
+    if (root.closest(EXCLUDED)) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    for (let cursor = walker.nextNode(); cursor; cursor = walker.nextNode()) {
+        if (cursor instanceof Text && /[\[<]/.test(cursor.data)) texts.push(cursor);
+    }
+    for (const text of texts) {
+        const parent = text.parentElement;
+        if (!parent || parent.closest(EXCLUDED + ',form,nav,header,footer,label,option,[role=menu]') || parent.closest(TARGETS)) continue;
+        const parsed = parseMarkup(text.data, false);
+        if (parsed.changed) text.replaceWith(render2Frag(<span className="fxp-rendered">{parsed.nodes.map(nodeView)}</span>));
+    }
+}
+
+
 export class FxpRenderer {
     private readonly resolver = new PhotoResolver();
     private readonly style = document.createElement('style');
@@ -53,7 +69,7 @@ export class FxpRenderer {
         for (const entry of entries) {
             if (!entry.isIntersecting || !(entry.target instanceof HTMLAnchorElement)) continue;
             this.viewport.unobserve(entry.target);
-            void this.load(entry.target);
+            this.load(entry.target).catch(() => { console.warn('FicRol Plus photo rendering failed'); });
         }
     }, { rootMargin: '160px' });
     private readonly watched = new WeakSet<HTMLAnchorElement>();
@@ -78,8 +94,8 @@ export class FxpRenderer {
 
     private changed(records: MutationRecord[]): void {
         for (const record of records) {
-            if (record.target instanceof Element) this.queue(record.target);
-            else if (record.target.parentElement) this.queue(record.target.parentElement);
+            const target = record.target instanceof Element ? record.target : record.target.parentElement;
+            if (target) this.queue(target);
             for (const node of record.addedNodes) {
                 if (node instanceof Element) this.queue(node);
             }
@@ -104,23 +120,8 @@ export class FxpRenderer {
     private scan(root: Element): void {
         const targets = root.matches(TARGETS) ? [root, ...root.querySelectorAll(TARGETS)] : Array.from(root.querySelectorAll(TARGETS));
         for (const target of targets) this.renderTarget(target);
-        this.renderOtherText(root);
+        renderOtherText(root);
         for (const anchor of root.querySelectorAll<HTMLAnchorElement>('a[data-fxp-photo]')) this.watch(anchor);
-    }
-
-    private renderOtherText(root: Element): void {
-        if (root.closest(EXCLUDED)) return;
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-        const texts: Text[] = [];
-        for (let cursor = walker.nextNode(); cursor; cursor = walker.nextNode()) {
-            if (cursor instanceof Text && /[\[<]/.test(cursor.data)) texts.push(cursor);
-        }
-        for (const text of texts) {
-            const parent = text.parentElement;
-            if (!parent || parent.closest(EXCLUDED + ',form,nav,header,footer,label,option,[role=menu]') || parent.closest(TARGETS)) continue;
-            const parsed = parseMarkup(text.data, false);
-            if (parsed.changed) text.replaceWith(render2Frag(<span className="fxp-rendered">{parsed.nodes.map(nodeView)}</span>));
-        }
     }
 
     private renderTarget(target: Element): void {
@@ -157,7 +158,7 @@ export class FxpRenderer {
     }
 
     private async load(anchor: HTMLAnchorElement): Promise<void> {
-        const id = anchor.dataset.fxpPhoto;
+        const id = anchor.getAttribute('data-fxp-photo');
         if (!id) return;
         const url = await this.resolver.resolve(id);
         if (!url || !anchor.isConnected) return;

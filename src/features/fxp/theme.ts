@@ -37,8 +37,8 @@ export const FXP_UI_STYLE = `
 
 export function viewport(): { x: number; y: number; width: number; height: number } {
     const current = window.visualViewport;
-    return { x: current?.offsetLeft ?? 0, y: current?.offsetTop ?? 0,
-        width: current?.width ?? window.innerWidth, height: current?.height ?? window.innerHeight };
+    return { x: current ? current.offsetLeft : 0, y: current ? current.offsetTop : 0,
+        width: current ? current.width : window.innerWidth, height: current ? current.height : window.innerHeight };
 }
 function solid(value: string): boolean {
     return value !== 'transparent' && !/^rgba\([^)]*,\s*0(?:\.0+)?\)$/.test(value) && value !== '';
@@ -55,8 +55,8 @@ function nativeElement(selector: string): Element | null {
 }
 export function applyTheme(target: HTMLElement, anchor: Element | null): void {
     const body = getComputedStyle(document.body);
-    const surface = anchor?.closest('.card,.modal-content,.panel,.chat-form,.publisher') ?? nativeElement('.modal-content,.card,.panel');
-    const control = anchor?.matches('input,textarea') ? anchor : nativeElement('.form-control, textarea, input[type=text]');
+    const surface = (anchor ? anchor.closest('.card,.modal-content,.panel,.chat-form,.publisher') : null) ?? nativeElement('.modal-content,.card,.panel');
+    const control = anchor && anchor.matches('input,textarea') ? anchor : nativeElement('.form-control, textarea, input[type=text]');
     const primary = nativeElement('.btn-primary:not([disabled]),.btn-primary');
     const old = document.body.classList.contains('night-mode');
     const msn = /(?:msn|messenger)/i.test(document.documentElement.className + ' ' + document.body.className + ' ' + (document.body.dataset.theme ?? ''));
@@ -71,7 +71,7 @@ export function applyTheme(target: HTMLElement, anchor: Element | null): void {
         '--fxp-control-radius': field.borderTopLeftRadius || '6px',
         '--fxp-radius': base.borderTopLeftRadius === '0px' ? (msn ? '6px' : '12px') : base.borderTopLeftRadius || '12px',
         '--fxp-accent': accent && solid(accent.backgroundColor) ? accent.backgroundColor : msn ? '#2775ba' : '#5965ac',
-        '--fxp-accent-fg': accent?.color || '#fff'
+        '--fxp-accent-fg': (accent ? accent.color : '') || '#fff'
     };
     for (const [key, value] of Object.entries(tokens)) target.style.setProperty(key, value);
     target.style.fontFamily = body.fontFamily;
@@ -88,14 +88,14 @@ export function bindModal(dialog: HTMLDialogElement, anchor: Element | null): ()
     observer.observe(document.head, { childList:true, subtree:true, attributes:true, attributeFilter:['href','disabled','media'] });
     for (const element of [document.documentElement, document.body]) observer.observe(element, { attributes:true, attributeFilter:['class','style','data-theme','data-bs-theme'] });
     window.addEventListener('resize', resize);
-    window.visualViewport?.addEventListener('resize', resize);
-    window.visualViewport?.addEventListener('scroll', resize);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+    if (window.visualViewport) window.visualViewport.addEventListener('scroll', resize);
     resize();
     theme();
     return () => {
         observer.disconnect();
         window.removeEventListener('resize', resize);
-        window.visualViewport?.removeEventListener('resize', resize);
-        window.visualViewport?.removeEventListener('scroll', resize);
+        if (window.visualViewport) window.visualViewport.removeEventListener('resize', resize);
+        if (window.visualViewport) window.visualViewport.removeEventListener('scroll', resize);
     };
 }

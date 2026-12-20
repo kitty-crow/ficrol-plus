@@ -1,33 +1,137 @@
 name: Verify FicRol Plus
+
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      upload_artifact:
+        description: Upload distribution to GitHub artifact storage
+        type: boolean
+        default: false
+
 permissions:
   contents: read
+
+# Do not interrupt a main-branch semantic scan just because another commit arrives:
+# completed evidence windows are saved even when the strict scan reports findings.
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  verify:
-    runs-on: ubuntu-latest
+  types:
+    name: Strict TypeScript
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Windows, kittywin]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm run typecheck
+
+  unit:
+    name: Unit tests
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Windows, kittywin]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm test
+
+  bundle:
+    name: Bundle WebExtension and WebKit
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Windows, kittywin]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      # The independent types job enforces tsc; do not make esbuild wait on it.
+      - run: npm run bundle
+      - run: npm run test:package
+      # Normal verification does not depend on paid remote artifact storage.
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_artifact
+        with:
+          name: ficrol-plus-build
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  browser:
+    name: Browser / ${{ matrix.suite }}
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Windows, kittywin]
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [fxp, port]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      # Local bundling is cheaper than waiting for another runner and downloading
+      # the artefact. The browser suites can start immediately.
+      - run: npm run bundle
+      - run: npx playwright install chromium
+      - run: node --test tests/${{ matrix.suite }}.browser.mts
+
+  code-guards:
+    name: Code Guards / strict semantic analysis
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Windows, kittywin]
+    timeout-minutes: 110
+    concurrency:
+      group: ficrol-plus-code-guards-kittywin
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
           token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: npm
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
+      - name: Select locally installed Python 3.12
+        shell: powershell
+        run: |
+          $python = & py -3.12 -c "import sys; print(sys.executable)"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path $python)) { throw 'Python 3.12 is required on KittyWin' }
+          Split-Path -Parent $python | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          "CODE_GUARDS_WEBGPU_PYTHON=$python" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          & $python --version
+      - name: Persistent KittyWin inference cache
+        shell: powershell
+        run: |
+          $cache = Join-Path $env:USERPROFILE '.cache/ficrol-plus/code-guards'
+          New-Item -ItemType Directory -Force -Path $cache | Out-Null
+          "FICROL_PLUS_GUARDS_CACHE=$cache" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - run: npm ci
-      - run: npm run guards:setup
-      - run: python -m pip install "onnxruntime==1.31.0" "huggingface-hub>=0.26,<2" "tokenizers>=0.20,<1" "numpy>=1.26,<3"
-      - uses: actions/cache@v4
-        with:
-          path: .cache/code-guards
-          key: code-guards-windows-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            code-guards-windows-${{ runner.os }}-
-      - run: npx playwright install --with-deps chromium
-      - run: npm run verify
-        env:
-          CODE_GUARDS_WEBGPU_PYTHON: python
+      - run: npm --prefix vendor/code-guards install
+      - name: Install native CPU inference dependencies
+        run: python -m pip install -r .github/requirements-code-guards.txt
+      - name: Full strict scan (all guards)
+        id: guard-run
+        timeout-minutes: 95
+        run: npm run guards -- --format json

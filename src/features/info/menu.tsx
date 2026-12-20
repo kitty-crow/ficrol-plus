@@ -5,6 +5,8 @@ import { FooterLinks, FOOTER_SELECTOR } from './links.tsx';
 import { renderSettings } from './settings.tsx';
 import { INFO_STYLE } from './style.ts';
 
+declare const FICROL_PLUS_LOGO: string;
+
 export class InfoMenu {
     private readonly style = document.createElement('style');
     private readonly panel: HTMLElement;
@@ -22,6 +24,7 @@ export class InfoMenu {
         const fragment = render2Frag(
             <>
                 <div id="ficrol-footer-panel" role="region" aria-label="Información de FicRol" hidden>
+                    <img className="ficrol-plus-brand" src={FICROL_PLUS_LOGO} alt="FicRol Plus" width={84} height={84} />
                     <div className="ficrol-plus-footer-links" />
                     <div className="ficrol-plus-settings-area" />
                     <div id="ficrol-native-credit">{platform.name} v{platform.version} · kitty crow · Cliente no oficial, sin afiliación con FicRol.</div>
@@ -34,10 +37,10 @@ export class InfoMenu {
             </>
         );
         const panel = fragment.querySelector<HTMLElement>('#ficrol-footer-panel');
-        const area = panel?.querySelector<HTMLElement>('.ficrol-plus-footer-links');
-        const settings = panel?.querySelector<HTMLElement>('.ficrol-plus-settings-area');
+        const area = panel ? panel.querySelector<HTMLElement>('.ficrol-plus-footer-links') : null;
+        const settings = panel ? panel.querySelector<HTMLElement>('.ficrol-plus-settings-area') : null;
         const item = fragment.querySelector('li');
-        const button = item?.querySelector('button');
+        const button = item ? item.querySelector('button') : null;
         if (!panel || !area || !settings || !item || !button) throw new Error('FicRol Plus information controls could not be created');
         this.panel = panel;
         this.links = new FooterLinks(area);
@@ -50,8 +53,8 @@ export class InfoMenu {
         document.addEventListener('keydown', this.keydown);
         window.addEventListener('resize', this.schedule);
         window.addEventListener('scroll', this.bounds, { passive: true });
-        window.visualViewport?.addEventListener('resize', this.schedule);
-        window.visualViewport?.addEventListener('scroll', this.bounds);
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', this.schedule);
+        if (window.visualViewport) window.visualViewport.addEventListener('scroll', this.bounds);
         this.mutations.observe(document.body, { childList: true, subtree: true });
         this.reconcile();
     }
@@ -71,7 +74,7 @@ export class InfoMenu {
         this.mutations.disconnect();
         cancelAnimationFrame(this.frame);
         this.links.restore();
-        this.nav?.classList.remove('ficrol-footer-nav');
+        if (this.nav) this.nav.classList.remove('ficrol-footer-nav');
         this.panel.remove();
         this.item.remove();
         this.button.remove();
@@ -80,8 +83,8 @@ export class InfoMenu {
         document.removeEventListener('keydown', this.keydown);
         window.removeEventListener('resize', this.schedule);
         window.removeEventListener('scroll', this.bounds);
-        window.visualViewport?.removeEventListener('resize', this.schedule);
-        window.visualViewport?.removeEventListener('scroll', this.bounds);
+        if (window.visualViewport) window.visualViewport.removeEventListener('resize', this.schedule);
+        if (window.visualViewport) window.visualViewport.removeEventListener('scroll', this.bounds);
     }
 
     private close(restoreFocus = false): void {
@@ -119,7 +122,7 @@ export class InfoMenu {
     };
 
     private theme(): void {
-        const source = this.nav?.querySelector('.dropdown-menu') ??
+        const source = (this.nav ? this.nav.querySelector('.dropdown-menu') : null) ??
             this.panel.querySelector(FOOTER_SELECTOR) ?? document.querySelector(FOOTER_SELECTOR);
         if (!source) return;
         const css = getComputedStyle(source);
@@ -143,9 +146,9 @@ export class InfoMenu {
     private readonly bounds = (): void => {
         if (this.panel.hidden) return;
         const viewport = window.visualViewport;
-        const top = viewport?.offsetTop ?? 0;
-        const bottom = top + (viewport?.height ?? innerHeight);
-        const bar = this.nav?.getBoundingClientRect();
+        const top = viewport ? viewport.offsetTop : 0;
+        const bottom = top + (viewport ? viewport.height : innerHeight);
+        const bar = this.nav ? this.nav.getBoundingClientRect() : null;
         const control = this.button.getBoundingClientRect();
         const anchor = bar && bar.top > top && bar.top < bottom && bar.bottom >= bottom - 24 ? bar.top : control.top;
         const above = anchor - top >= 140;
@@ -161,7 +164,7 @@ export class InfoMenu {
 
     private relocate(next: HTMLElement | null): void {
         this.close();
-        this.nav?.classList.remove('ficrol-footer-nav');
+        if (this.nav) this.nav.classList.remove('ficrol-footer-nav');
         this.nav = next;
         if (next) {
             this.button.removeAttribute('id');

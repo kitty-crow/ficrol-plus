@@ -18,18 +18,18 @@ interface Snapshot {
 function textInput(editor: Editor): editor is HTMLInputElement | HTMLTextAreaElement {
     return editor instanceof HTMLInputElement || editor instanceof HTMLTextAreaElement;
 }
+function eligibleTextInput(editor: HTMLInputElement | HTMLTextAreaElement): boolean {
+    if (editor.disabled || editor.readOnly || editor.matches(':disabled')) return false;
+    if (editor instanceof HTMLInputElement && !['text','search'].includes(editor.type)) return false;
+    const identity = [editor.name, editor.id, editor.autocomplete].join(' ');
+    if (/password|passwd|passcode|otp|one-time-code|credit.card|cc-|secret|token/i.test(identity)) return false;
+    return !editor.form || editor.form.querySelector('input[type=password]') === null;
+}
 export function eligibleEditor(target: Element | null): Editor | null {
     if (!target || target.closest(OWN)) return null;
     const editor = target.closest<HTMLElement>('textarea,input,[contenteditable]');
     if (!editor || editor.closest('[inert],[hidden],[aria-disabled=true]') || editor.getClientRects().length === 0) return null;
-    if (editor instanceof HTMLInputElement || editor instanceof HTMLTextAreaElement) {
-        if (editor.disabled || editor.readOnly || editor.matches(':disabled')) return null;
-        if (editor instanceof HTMLInputElement && !['text','search'].includes(editor.type)) return null;
-        const identity = [editor.name, editor.id, editor.autocomplete].join(' ');
-        if (/password|passwd|passcode|otp|one-time-code|credit.card|cc-|secret|token/i.test(identity)) return null;
-        if (editor.form?.querySelector('input[type=password]')) return null;
-        return editor;
-    }
+    if (textInput(editor)) return eligibleTextInput(editor) ? editor : null;
     if (editor.isContentEditable && !editor.closest('form:has(input[type=password])')) return editor;
     return null;
 }
@@ -40,34 +40,33 @@ function snapshot(editor: Editor): Snapshot {
         return { editor, start, end, whole: editor.value, text: editor.value.slice(start, end), range:null, originalHTML:'' };
     }
     const selection = document.getSelection();
-    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+    const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
     const inside = range && editor.contains(range.commonAncestorContainer) ? range.cloneRange() : null;
-    return { editor, start:0, end:0, text:inside ? selection?.toString() ?? inside.toString() : '', whole:editor.innerText, range:inside, originalHTML:editor.innerHTML };
+    return { editor, start:0, end:0, text:inside && selection ? selection.toString() : '', whole:editor.innerText, range:inside, originalHTML:editor.innerHTML };
 }
 function notify(editor: Editor): void {
     editor.dispatchEvent(new Event('input', { bubbles:true }));
     editor.dispatchEvent(new Event('change', { bubbles:true }));
 }
+function replaceInput(editor: HTMLInputElement | HTMLTextAreaElement, snapshot: Snapshot, value: string, whole: boolean, attachment: boolean): boolean {
+    if (editor.value !== snapshot.whole) return false;
+    const from = whole ? 0 : attachment ? snapshot.end : snapshot.start;
+    const to = whole ? editor.value.length : snapshot.end;
+    if (editor instanceof HTMLInputElement && /[\r\n]/.test(value)) return false;
+    if (editor.maxLength >= 0 && editor.value.length - (to - from) + value.length > editor.maxLength) return false;
+    editor.focus({ preventScroll:true });
+    editor.setRangeText(value, from, to, attachment ? 'end' : 'select');
+    notify(editor);
+    return true;
+}
 function replace(snapshot: Snapshot, value: string, whole: boolean, attachment: boolean): boolean {
     const { editor } = snapshot;
     if (!editor.isConnected || eligibleEditor(editor) !== editor) return false;
-    if (textInput(editor)) {
-        if (editor.value !== snapshot.whole) return false;
-        const from = whole ? 0 : attachment ? snapshot.end : snapshot.start;
-        const to = whole ? editor.value.length : snapshot.end;
-        if (editor instanceof HTMLInputElement && /[\r\n]/.test(value)) return false;
-        if (editor.maxLength >= 0 && editor.value.length - (to - from) + value.length > editor.maxLength) return false;
-        editor.focus({ preventScroll:true });
-        editor.setRangeText(value, from, to, attachment ? 'end' : 'select');
-        notify(editor);
-        return true;
-    }
+    if (textInput(editor)) return replaceInput(editor, snapshot, value, whole, attachment);
     if (editor.innerHTML !== snapshot.originalHTML) return false;
-    const range = snapshot.range?.cloneRange() ?? document.createRange();
-    if (whole || !snapshot.range) {
-        range.selectNodeContents(editor);
-        if (!whole) range.collapse(false);
-    }
+    const range = snapshot.range ? snapshot.range.cloneRange() : document.createRange();
+    if (whole || !snapshot.range) range.selectNodeContents(editor);
+    if (!whole && !snapshot.range) range.collapse(false);
     if (!editor.contains(range.commonAncestorContainer)) return false;
     if (attachment) range.collapse(false);
     const fragment = document.createDocumentFragment();
@@ -85,8 +84,8 @@ function replace(snapshot: Snapshot, value: string, whole: boolean, attachment: 
     if (attachment) range.collapse(false);
     editor.focus({ preventScroll:true });
     const selection = document.getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
+    if (selection) selection.removeAllRanges();
+    if (selection) selection.addRange(range);
     notify(editor);
     return true;
 }
@@ -138,8 +137,8 @@ export class FxpComposer {
         document.addEventListener('keydown', this.key);
         window.addEventListener('resize', this.blur);
         window.addEventListener('scroll', this.blur, true);
-        window.visualViewport?.addEventListener('resize', this.blur);
-        window.visualViewport?.addEventListener('scroll', this.blur);
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', this.blur);
+        if (window.visualViewport) window.visualViewport.addEventListener('scroll', this.blur);
         this.observer.observe(document.body, { childList:true, subtree:true, attributes:true, attributeFilter:['class','data-theme','data-bs-theme','disabled','readonly'] });
         this.schedule();
     }
@@ -155,8 +154,8 @@ export class FxpComposer {
         document.removeEventListener('keydown', this.key);
         window.removeEventListener('resize', this.blur);
         window.removeEventListener('scroll', this.blur, true);
-        window.visualViewport?.removeEventListener('resize', this.blur);
-        window.visualViewport?.removeEventListener('scroll', this.blur);
+        if (window.visualViewport) window.visualViewport.removeEventListener('resize', this.blur);
+        if (window.visualViewport) window.visualViewport.removeEventListener('scroll', this.blur);
     }
     private onFocus(event: FocusEvent): void {
         const target = event.target instanceof Element ? event.target : null;
@@ -212,7 +211,7 @@ export class FxpComposer {
     }
     private openAttachment(): void {
         const captured = this.capture();
-        if (!captured?.editor.closest(ATTACHMENTS)) return;
+        if (!captured || !captured.editor.closest(ATTACHMENTS)) return;
         this.wizard.open(reference => replace(captured, ' ' + reference + ' ', false, true), captured.editor);
     }
 }

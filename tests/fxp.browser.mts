@@ -29,11 +29,13 @@ const album = '<!doctype html><body><h2>FicRolPlus</h2><input name="file" type="
     '<a class="js_lightbox" data-id="41" href="https://ficrol.com/image/41" data-image="' + photo + '">Old photo</a></body>';
 
 let browser: Browser;
+let launched = false;
 before(async () => {
-    const executablePath = process.env.CHROMIUM_EXECUTABLE;
+    const executablePath = process.env.CHROMIUM_EXECUTABLE ?? null;
     browser = await chromium.launch(executablePath ? { executablePath, args: ['--no-sandbox', '--disable-dev-shm-usage'] } : {});
+    launched = true;
 });
-after(async () => { await browser?.close(); });
+after(async () => { if (launched) await browser.close(); });
 
 async function publicPhoto(id: string): Promise<string> {
     return '<!doctype html><body><a class="js_lightbox" data-id="' + id + '" href="' + origin + '/image/' + id +
@@ -65,14 +67,12 @@ async function fixture(bundle: string, albumMarkup = album): Promise<Fixture> {
             return;
         }
         if (url.pathname === '/character/Kitty/images') { await route.fulfill({ contentType: 'text/html; charset=utf-8', body: listing }); return; }
-        if (url.pathname === '/character/Kitty/images/create') {
-            if (route.request().method() === 'POST') {
-                creations.push(new URLSearchParams(route.request().postData() ?? ''));
-                await route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<body><a href="/character/Kitty/album/7">FicRolPlus</a></body>' });
-                return;
-            }
-            await route.fulfill({ contentType: 'text/html; charset=utf-8', body: creation }); return;
+        if (url.pathname === '/character/Kitty/images/create' && route.request().method() === 'POST') {
+            creations.push(new URLSearchParams(route.request().postData() ?? ''));
+            await route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<body><a href="/character/Kitty/album/7">FicRolPlus</a></body>' });
+            return;
         }
+        if (url.pathname === '/character/Kitty/images/create') { await route.fulfill({ contentType: 'text/html; charset=utf-8', body: creation }); return; }
         if (url.pathname === '/character/Kitty/album/7') { await route.fulfill({ contentType: 'text/html; charset=utf-8', body: albumMarkup }); return; }
         await route.fulfill({ contentType: 'text/html; charset=utf-8', body: main });
     });
@@ -143,12 +143,15 @@ test('album wizard creates public album using native form and detects photo uplo
         const frame = page.frameLocator('iframe[title="Álbum de FicRol"]');
         await frame.getByRole('heading', { name: 'FicRolPlus' }).waitFor();
         assert.equal(creations.length, 1);
-        assert.equal(creations[0]?.get('title'), 'FicRolPlus');
-        assert.equal(creations[0]?.get('privacy'), 'public');
+        const created = creations[0] ?? null;
+        assert.ok(created);
+        assert.equal(created.get('title'), 'FicRolPlus');
+        assert.equal(created.get('privacy'), 'public');
         const input = frame.locator('input[type=file]');
         await input.evaluate((file: HTMLInputElement) => {
             file.addEventListener('change', () => {
-                if (file.files?.item(0)?.name !== 'test.png') return;
+                const selected = file.files ? file.files.item(0) : null;
+                if (!selected || selected.name !== 'test.png') return;
                 const link = document.createElement('a');
                 link.className = 'js_lightbox';
                 link.dataset.id = '42';
@@ -210,8 +213,10 @@ test('generic title and contenteditable formatting, HTML syntax, theme and mobil
             await rich.evaluate(el => {
                 const range = document.createRange();
                 range.selectNodeContents(el);
-                document.getSelection()?.removeAllRanges();
-                document.getSelection()?.addRange(range);
+                const selection = document.getSelection();
+                if (!selection) throw new Error('Missing selection');
+                selection.removeAllRanges();
+                selection.addRange(range);
             });
             await page.getByRole('button', { name:'Formato Aa' }).click();
             await dialog.getByRole('button', { name:'Cursiva' }).click();
@@ -245,8 +250,8 @@ test('native upload flag is marked before file change and unknown hiding control
             await input.waitFor();
             await input.evaluate((file: HTMLInputElement) => {
                 file.addEventListener('change', () => {
-                    const hidden = file.form?.querySelector<HTMLInputElement>('[name=hide]');
-                    window.parent.document.body.dataset.uploadHidden = String(hidden?.checked ?? false);
+                    const hidden = file.form ? file.form.querySelector<HTMLInputElement>('[name=hide]') : null;
+                    window.parent.document.body.dataset.uploadHidden = String(hidden ? hidden.checked : false);
                     const link = document.createElement('a');
                     link.className = 'js_lightbox';
                     link.dataset.id = '42';

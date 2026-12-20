@@ -1,15 +1,18 @@
 import type { Platform, Preferences } from '../../core/preferences.ts';
 import { render2Frag } from '../../core/reactHelpers.tsx';
 
+function nativeSettings(open: () => void): DocumentFragment {
+    const fragment = render2Frag(<button id="ficrol-native-settings" type="button">Ajustes de la aplicación</button>);
+    const button = fragment.querySelector('button');
+    if (!button) return fragment;
+    button.addEventListener('click', event => {
+        if (event.isTrusted) open();
+    });
+    return fragment;
+}
+
 export function renderSettings(platform: Platform, preferences: Preferences, change: (preferences: Preferences) => void): DocumentFragment {
-    if (platform.openNativeSettings) {
-        const fragment = render2Frag(<button id="ficrol-native-settings" type="button">Ajustes de la aplicación</button>);
-        const open = platform.openNativeSettings;
-        fragment.querySelector('button')?.addEventListener('click', event => {
-            if (event.isTrusted) open();
-        });
-        return fragment;
-    }
+    if (platform.openNativeSettings) return nativeSettings(platform.openNativeSettings);
     const fragment = render2Frag(
         <div id="ficrol-plus-settings">
             <fieldset>

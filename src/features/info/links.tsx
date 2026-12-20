@@ -1,3 +1,4 @@
+import { decodeJSON, jsonArray, jsonField } from '../../core/json.ts';
 import { render2Frag } from '../../core/reactHelpers.tsx';
 import { SITE_ORIGIN } from '../../core/site.ts';
 
@@ -24,15 +25,13 @@ interface Relocation {
 }
 
 function publicURL(href: string): string | null {
-    try {
+    if (!URL.canParse(href, SITE_ORIGIN)) return null;
+    {
         const url = new URL(href, SITE_ORIGIN);
         if (url.username || url.password || url.search || url.hash) return null;
         if (url.origin === SITE_ORIGIN && PUBLIC_PATHS.has(url.pathname)) return url.href;
         if (url.origin === 'https://status.ficrol.com' && url.pathname === '/') return url.href;
         return null;
-    } catch (error) {
-        if (error instanceof TypeError) return null;
-        throw error;
     }
 }
 
@@ -45,7 +44,8 @@ function collect(nodes: readonly HTMLElement[]): PublicFooter {
             const label = anchor.textContent.trim();
             if (href && label) links.set(href, label);
         }
-        copyright ||= footer.querySelector('.copyrights, .mr5')?.textContent.trim() ?? '';
+        const notice = footer.querySelector('.copyrights, .mr5');
+        copyright ||= notice ? notice.textContent.trim() : '';
     }
     return { copyright, links: Array.from(links, ([href, label]) => ({ href, label })) };
 }
@@ -54,18 +54,19 @@ function readCache(): PublicFooter {
     const empty: PublicFooter = { copyright: '', links: [] };
     try {
         const raw = sessionStorage.getItem(CACHE_KEY);
-        const value: unknown = raw === null ? null : JSON.parse(raw);
-        if (typeof value !== 'object' || value === null || !('links' in value) || !Array.isArray(value.links)) return empty;
+        const value = raw === null ? null : decodeJSON(raw);
         const links: PublicLink[] = [];
-        for (const item of value.links as unknown[]) {
-            if (typeof item !== 'object' || item === null || !('href' in item) || !('label' in item) ||
-                typeof item.href !== 'string' || typeof item.label !== 'string') continue;
-            const href = publicURL(item.href);
-            if (href) links.push({ href, label: item.label });
+        for (const item of jsonArray(jsonField(value, 'links'))) {
+            const address = jsonField(item, 'href');
+            const label = jsonField(item, 'label');
+            if (typeof address !== 'string' || typeof label !== 'string') continue;
+            const href = publicURL(address);
+            if (href) links.push({ href, label });
         }
-        return { copyright: 'copyright' in value && typeof value.copyright === 'string' ? value.copyright : '', links };
-    } catch (error) {
-        console.warn('FicRol Plus could not read public links', error);
+        const copyright = jsonField(value, 'copyright');
+        return { copyright: typeof copyright === 'string' ? copyright : '', links };
+    } catch {
+        console.warn('FicRol Plus could not read public links');
         return empty;
     }
 }
@@ -97,16 +98,17 @@ export class FooterLinks {
             this.cached = updated;
             try {
                 sessionStorage.setItem(CACHE_KEY, JSON.stringify(updated));
-            } catch (error) {
-                console.warn('FicRol Plus could not cache public links', error);
+            } catch {
+                console.warn('FicRol Plus could not cache public links');
             }
         }
         if (!compact) return changed;
-        this.area.querySelector('.ficrol-info-cache')?.remove();
+        const cached = this.area.querySelector('.ficrol-info-cache');
+        if (cached) cached.remove();
         const seen = new Set(Array.from(this.area.querySelectorAll<HTMLAnchorElement>('.links a[href]'), anchor => anchor.href));
         for (const candidate of candidates) {
             const parent = candidate.parentElement;
-            const node = candidate.matches('.row.footer') && parent?.matches('.container') &&
+            const node = parent && candidate.matches('.row.footer') && parent.matches('.container') &&
                 parent.children.length === 1 ? parent : candidate;
             const marker = document.createComment('FicRol Plus footer');
             node.before(marker);

@@ -14,8 +14,8 @@ export interface ChatElements {
 
 function viewport(): Bounds {
     const viewport = window.visualViewport;
-    const top = viewport?.offsetTop ?? 0;
-    let bottom = top + (viewport?.height ?? innerHeight);
+    const top = viewport ? viewport.offsetTop : 0;
+    let bottom = top + (viewport ? viewport.height : innerHeight);
     for (const bar of document.querySelectorAll('.navbar-wrapper')) {
         const rect = bar.getBoundingClientRect();
         if (visible(bar) && rect.top > top && rect.top < bottom && rect.bottom >= bottom - 24) bottom = rect.top;

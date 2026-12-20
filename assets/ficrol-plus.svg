@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title description">
+  <title id="title">FicRol Plus</title>
+  <desc id="description">A violet cat silhouette surrounded by retro coloured ribbon accents, with a dimensional silver plus.</desc>
+  <defs>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#167ed3"/>
+      <stop offset=".50" stop-color="#40b7ee"/>
+      <stop offset="1" stop-color="#157ad7"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#b9f58c"/>
+      <stop offset=".48" stop-color="#61d6a1"/>
+      <stop offset="1" stop-color="#26a866"/>
+    </linearGradient>
+    <linearGradient id="orange" x1="0" y1="0" x2=".8" y2="1">
+      <stop stop-color="#ff7622"/>
+      <stop offset=".52" stop-color="#ffb823"/>
+      <stop offset="1" stop-color="#ffe45b"/>
+    </linearGradient>
+    <linearGradient id="violet" x1=".85" y1="0" x2=".15" y2="1">
+      <stop stop-color="#7438ff"/>
+      <stop offset=".42" stop-color="#4722d8"/>
+      <stop offset="1" stop-color="#1b075f"/>
+    </linearGradient>
+    <linearGradient id="highlight" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fff" stop-opacity=".68"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="silver" x1="0" y1="0" x2=".75" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset=".38" stop-color="#f6f7fb"/>
+      <stop offset=".5" stop-color="#c5c6db"/>
+      <stop offset=".74" stop-color="#f6f6ff"/>
+      <stop offset="1" stop-color="#9192b1"/>
+    </linearGradient>
+    <linearGradient id="edge" x1=".2" y1="0" x2=".9" y2="1">
+      <stop stop-color="#595477"/>
+      <stop offset="1" stop-color="#21153f"/>
+    </linearGradient>
+    <path id="cat" d="M280 77 Q283 75 287 79 L316 106 L337 90 Q342 87 343 94 L349 119 Q353 123 356 127 C367 138 370 153 373 166 C375 177 386 187 384 199 C379 217 356 224 337 222 C354 251 363 280 351 310 C340 336 327 357 329 382 C330 405 336 417 352 426 C358 430 369 421 381 426 C394 431 398 442 392 453 L338 453 C322 452 316 435 309 419 L296 389 L276 419 C299 420 309 431 310 453 L178 453 C122 453 88 422 81 382 C73 336 91 302 103 267 C117 225 103 218 86 215 C64 211 54 200 59 183 C65 158 89 144 112 157 C138 171 145 197 133 232 C121 267 101 313 103 348 C103 375 112 397 126 411 C117 382 121 348 137 313 C157 274 192 245 228 219 C247 205 256 193 259 170 C262 139 269 123 276 115 L277 83 Q277 78 280 77 Z"/>
+    <mask id="cat-gloss">
+      <use href="#cat" fill="white"/>
+    </mask>
+  </defs>
+
+  <!-- Broad, colourful orbital ribbons give the mark its retro messenger-era character. -->
+  <path fill="url(#blue)" d="M50 169 C79 85 169 39 252 54 C288 60 313 75 332 95 C240 71 142 122 95 219 C77 212 56 194 50 169Z"/>
+  <path fill="url(#green)" d="M65 281 C49 343 83 413 149 447 C205 476 276 470 324 433 C269 453 206 440 150 394 C106 357 77 310 81 265Z"/>
+  <path fill="url(#orange)" d="M335 102 C409 115 466 179 473 254 C480 333 437 409 369 443 C396 416 413 371 407 319 C401 250 361 195 312 170Z"/>
+  <path fill="#fff" opacity=".27" d="M63 164 C106 83 194 57 252 65 C278 69 297 77 311 87 C224 66 137 112 81 183Z"/>
+  <path fill="#fff" opacity=".23" d="M343 116 C410 131 455 194 461 253 C448 211 413 164 361 145Z"/>
+
+  <!-- Smooth vector re-drawing of the FicRol cat, rather than a raster trace. -->
+  <use href="#cat" transform="translate(2 5)" fill="#180847" opacity=".30"/>
+  <use href="#cat" fill="url(#violet)" stroke="#251075" stroke-width="2.5" stroke-linejoin="round"/>
+  <g mask="url(#cat-gloss)">
+    <path d="M47 176 C122 157 173 190 194 237 C244 198 263 170 269 126 C275 101 286 80 294 66 C306 81 306 105 337 121 C354 129 363 142 367 160 C333 142 290 160 266 193 C226 244 206 272 168 289 C128 305 92 286 47 264Z" fill="url(#highlight)" opacity=".37"/>
+  </g>
+  <path d="M285 89 L306 112 Q293 111 282 119Z" fill="#b490ff" opacity=".56"/>
+  <path d="M337 100 L341 116 L327 109Z" fill="#b490ff" opacity=".40"/>
+
+  <!-- A raised silver plus, with a dark bevel, readable even as an extension icon. -->
+  <g transform="translate(367 362) rotate(9)">
+    <path d="M-23 -81 Q-28 -81 -28 -75 V-28 H-75 Q-81 -28 -81 -22 V23 Q-81 29 -75 29 H-28 V75 Q-28 81 -22 81 H23 Q29 81 29 75 V29 H75 Q81 29 81 23 V-22 Q81 -28 75 -28 H29 V-75 Q29 -81 23 -81Z" transform="translate(6 8)" fill="#3c245c" opacity=".45"/>
+    <path d="M-21 -81 Q-28 -81 -28 -74 V-28 H-74 Q-81 -28 -81 -21 V21 Q-81 28 -74 28 H-28 V74 Q-28 81 -21 81 H21 Q28 81 28 74 V28 H74 Q81 28 81 21 V-21 Q81 -28 74 -28 H28 V-74 Q28 -81 21 -81Z" fill="url(#edge)" stroke="#35244d" stroke-width="2"/>
+    <path d="M-19 -73 H19 V-20 H73 V20 H19 V73 H-19 V20 H-73 V-20 H-19Z" fill="url(#silver)" stroke="#aca9c5" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M-19 -73 H19 V-20 H73 V-13 H12 V-66 H-19 M-73 -20 H-19 V-13 H-66 V20 H-73Z" fill="#fff" opacity=".83"/>
+  </g>
+</svg>

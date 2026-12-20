@@ -47,6 +47,7 @@ export const INFO_STYLE = `
                     border:1px solid var(--ficrol-info-border, #8885); border-radius:16px;
                     box-shadow:0 8px 28px #0005; padding:12px; text-align:center; }
                 body.night-mode { --ficrol-info-bg:#111520; --ficrol-info-fg:#a4aec3; }
+                #ficrol-footer-panel .ficrol-plus-brand { display:block; width:84px; height:84px; max-width:100%; object-fit:contain; margin:0 auto 6px; }
                 #ficrol-footer-panel[hidden], #ficrol-footer-fallback[hidden] { display:none !important; }
                 #ficrol-footer-panel .ficrol-plus-footer-links > .container { width:100%; max-width:none; margin:0; padding:0; }
                 #ficrol-footer-panel .row.footer, #ficrol-footer-panel .mini-footer {
