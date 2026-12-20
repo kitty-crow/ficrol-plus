@@ -1,0 +1,29 @@
+# Module documentation
+
+Shared source and adapters:
+
+- [Runtime installation](modules/core/install.md)
+- [Preference contract](modules/core/preferences.md)
+- [Static markup helpers](modules/core/reactHelpers.md)
+- [Site boundary](modules/core/site.md)
+- [Login autocomplete](modules/features/autofill.md)
+- [Chat history controller](modules/features/chat/chat.md)
+- [Chat details controls](modules/features/chat/details.md)
+- [History transitions](modules/features/chat/history.md)
+- [Chat layout](modules/features/chat/layout.md)
+- [Chat stylesheet](modules/features/chat/style.md)
+- [Footer links](modules/features/info/links.md)
+- [Information menu](modules/features/info/menu.md)
+- [Settings renderer](modules/features/info/settings.md)
+- [Information stylesheet](modules/features/info/style.md)
+- [Browser adapter](modules/platforms/browser.md)
+- [Extension entry point](modules/platforms/extension-entry.md)
+- [Embedded entry point](modules/platforms/webkit-entry.md)
+- [Native adapter](modules/platforms/webkit.md)
+
+## Usage
+
+- [Building and installation](../README.md)
+- [Embedding](embedding.md)
+- [Verification and cache](verification.md)
+- [FXP design](fxp.md)

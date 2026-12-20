@@ -1,0 +1,33 @@
+name: Verify FicRol Plus
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm run guards:setup
+      - run: python -m pip install "onnxruntime==1.31.0" "huggingface-hub>=0.26,<2" "tokenizers>=0.20,<1" "numpy>=1.26,<3"
+      - uses: actions/cache@v4
+        with:
+          path: .cache/code-guards
+          key: code-guards-windows-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            code-guards-windows-${{ runner.os }}-
+      - run: npx playwright install --with-deps chromium
+      - run: npm run verify
+        env:
+          CODE_GUARDS_WEBGPU_PYTHON: python

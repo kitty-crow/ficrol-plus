@@ -1,1 +1,43 @@
-# ficrol-plus
+# FicRol Plus!
+
+An unofficial, browser-independent enhancement layer for [FicRol](https://ficrol.com/). The same strict TypeScript and TSX source produces a WebExtension and a script for embedding in an application with WebKit. It operates only on first-party FicRol pages and leaves advertisements, the site's authentication, uploads and server data unchanged.
+
+## Build and install
+
+Node 22.18+ and npm are required. Bun can also run the package scripts on a system with Node installed.
+
+```sh
+git clone --recurse-submodules https://github.com/kitty-crow/ficrol-plus.git
+cd ficrol-plus
+npm ci
+npm run build
+```
+
+- `dist/extension/` is the portable unpacked Manifest V3 extension. Load this directory in a compatible browser's developer extension manager (Firefox accepts its manifest as a temporary add-on). Safari requires its normal WebExtension application packaging and signing; the same extension assets are the input to that process.
+- `dist/webkit/ficrol-plus.js` is a self-contained, document-end script for WKWebView. It does not depend on WebExtension APIs. See [embedding](docs/embedding.md).
+- Compiled JavaScript is generated, not committed. All maintained code, tools and tests use TypeScript (.ts, .tsx, .mts).
+
+## Functionality
+
+- Independent history and composer layout, including keyboard resizing, incoming and outgoing message following and preserving position when loading older history.
+- Collapsible conversation details and adjustable auto-scroll and encryption-notice visibility. Hiding the notice affects presentation only.
+- Site-themed information menu that can optionally relocate footers. The desktop browser default retains the original footer; compact mobile layouts use the compact menu.
+- Login-field autocomplete hints use the browser's own password manager. No credentials are read or stored by the extension.
+- Browser preferences are local to the FicRol origin; the native adapter delegates preferences to the embedding app.
+
+## Verification
+
+```sh
+npm run build
+npm test
+npx playwright install chromium
+npm run test:browser
+```
+
+The browser tests use a synthetic, intercepted site fixture, not user accounts or the live service. Set `CHROMIUM_EXECUTABLE` to an existing Chromium binary if needed. Other engines and a physical iOS WebView require separate acceptance testing.
+
+Code Guards is a pinned Git submodule. Its native CPU mode persists completed context-window scores and model weights in `.cache/code-guards/` for reuse across scans. See [verification](docs/verification.md) for the setup, cache and commands.
+
+[Module documentation](docs/index.md) · [Swift embedding](docs/embedding.md) · [FicRol Extensions Protocol plan](docs/fxp.md)
+
+FicRol Plus! is independent of FicRol and is not an official product.
