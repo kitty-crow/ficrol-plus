@@ -1,0 +1,200 @@
+import { render2Frag } from '../../core/reactHelpers.tsx';
+import { FONTS, parseMarkup, removeFormatting, wrappers } from './protocol.ts';
+import type { Mark, Syntax } from './protocol.ts';
+import { nodeView } from './render.tsx';
+import { bindModal } from './theme.ts';
+
+const PALETTE = ['#000000','#ffffff','#808080','#d32f2f','#f57c00','#fbc02d','#388e3c','#00bfa5','#1976d2','#673ab7','#9370db','#e91e63'] as const;
+const STYLE = `
+.fxp-editor {width:min(560px,calc(var(--fxp-vw,100vw) - 24px));}
+.fxp-editor[open] {display:flex;flex-direction:column;overflow:hidden;}
+.fxp-editor .fxp-editor-body {min-height:0;overflow:auto;overscroll-behavior:contain;flex:1 1 auto;padding:0 2px 6px;}
+.fxp-editor .fxp-actions {flex:0 0 auto;padding-top:8px;margin-top:3px;border-top:1px solid var(--fxp-border);}
+.fxp-editor .fxp-status:empty {display:none;}
+.fxp-editor details.fxp-advanced {border:1px solid var(--fxp-border);border-radius:var(--fxp-control-radius);padding:6px;margin:6px 0;}
+.fxp-editor details.fxp-advanced summary {cursor:pointer;font-weight:600;}
+.fxp-editor .fxp-editor-grid {margin-top:7px;}
+.fxp-editor .fxp-editor-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px;}
+.fxp-editor label {display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.9em;}
+.fxp-editor .fxp-field {display:grid;gap:4px;margin:9px 0;}
+.fxp-editor .fxp-draft {width:100%; min-height:58px;max-height:30vh;resize:vertical;white-space:pre-wrap;}
+.fxp-editor .fxp-preview {min-height:36px;padding:8px;border:1px solid var(--fxp-border);border-radius:var(--fxp-control-radius);white-space:pre-wrap;overflow-wrap:anywhere;background:var(--fxp-control-bg);}
+.fxp-editor .fxp-preview .fxp-attachment {display:inline!important;}
+.fxp-editor .fxp-mark-controls {margin:8px 0;}
+.fxp-editor .fxp-mark-controls button {min-width:36px;}
+.fxp-editor .fxp-palette {display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;}
+.fxp-editor .fxp-palette button {width:27px;height:27px;min-height:27px;padding:0;border:1px solid var(--fxp-border);border-radius:4px;}
+@media (pointer:coarse) {.fxp-editor .fxp-palette button {width:34px;height:34px;min-height:34px;}}
+`;
+interface Draft {
+    text: string;
+    whole: string;
+    anchor: HTMLElement;
+    apply: (text: string, whole: boolean) => boolean;
+}
+interface Modal {
+    dialog: HTMLDialogElement;
+    draft: HTMLTextAreaElement;
+    preview: HTMLElement;
+    syntax: HTMLSelectElement;
+    status: HTMLElement;
+    release: () => void;
+}
+export class FormatEditor {
+    private readonly style = document.createElement('style');
+    private modal: Modal | null = null;
+    private scopeWhole = false;
+    private source: Draft | null = null;
+    private preferred: Syntax = 'bb';
+
+    constructor() {
+        this.style.textContent = STYLE;
+        document.head.append(this.style);
+    }
+    open(source: Draft): void {
+        this.close();
+        this.source = source;
+        this.scopeWhole = false;
+        const fragment = render2Frag(
+            <dialog className="fxp-modal fxp-editor" aria-label="Editor de formato FicRol Plus">
+                <h2>Formato FicRol Plus</h2>
+                <div className="fxp-editor-body">
+                <label className="fxp-field">Texto y formato
+                    <textarea className="fxp-draft" aria-label="Texto y formato" rows={2} spellCheck={false} defaultValue={source.text}/>
+                </label>
+                <div className="fxp-field"><span>Vista previa</span><div className="fxp-preview" aria-live="polite" /></div>
+                <div className="fxp-row fxp-mark-controls" role="group" aria-label="Estilo de texto">
+                    <button className="fxp-button" type="button" data-mark="b" aria-label="Negrita"><b>B</b></button>
+                    <button className="fxp-button" type="button" data-mark="i" aria-label="Cursiva"><i>I</i></button>
+                    <button className="fxp-button" type="button" data-mark="u" aria-label="Subrayado"><u>U</u></button>
+                    <button className="fxp-button" type="button" data-mark="s" aria-label="Tachado"><s>S</s></button>
+                    <button className="fxp-button" type="button" data-mark="sup" aria-label="Superíndice">X<sup>2</sup></button>
+                    <button className="fxp-button" type="button" data-mark="sub" aria-label="Subíndice">X<sub>2</sub></button>
+                    <button className="fxp-button" type="button" data-mark="spoiler">Spoiler</button>
+                </div>
+                <div className="fxp-palette" role="group" aria-label="Paleta de colores">
+                    {PALETTE.map(colour => <button key={colour} type="button" className="fxp-button" data-colour={colour} aria-label={'Color ' + colour} title={colour} style={{ backgroundColor:colour }} />)}
+                </div>
+                <div className="fxp-row">
+                    <label>Sintaxis <select name="syntax" aria-label="Sintaxis" defaultValue={this.preferred}><option value="bb">FXP [b]</option><option value="xml">HTML/XML &lt;b&gt;</option></select></label>
+                    <button className="fxp-button" type="button" data-action="whole">Todo el campo</button>
+                    <button className="fxp-button" type="button" data-action="clear">Quitar formato</button>
+                </div>
+                <details className="fxp-advanced"><summary>Más opciones de formato</summary>
+                <div className="fxp-editor-grid">
+                    <label>Color <input type="color" name="colour" aria-label="Color de texto" defaultValue="#9370db"/>
+                        <button className="fxp-button" type="button" data-mark="color">Aplicar</button></label>
+                    <label>Fondo <input type="color" name="highlight" aria-label="Color de fondo" defaultValue="#fff176"/>
+                        <button className="fxp-button" type="button" data-mark="highlight">Aplicar</button></label>
+                    <label>Degradado <input type="color" name="gradient1" aria-label="Primer color" defaultValue="#9370db"/>
+                        <input type="color" name="gradient2" aria-label="Segundo color" defaultValue="#00bfa5"/>
+                        <button className="fxp-button" type="button" data-mark="gradient">Aplicar</button></label>
+                    <label>Fuente <select name="font" aria-label="Fuente">{FONTS.map(font => <option key={font} value={font}>{font}</option>)}</select>
+                        <button className="fxp-button" type="button" data-mark="font">Aplicar</button></label>
+                    <label>Tamaño <select name="size" aria-label="Tamaño">{[10,12,14,16,18,20,24,28,32].map(size => <option key={size} value={size}>{size} px</option>)}</select>
+                        <button className="fxp-button" type="button" data-mark="size">Aplicar</button></label>
+                </div>
+                </details>
+                </div>
+                <p className="fxp-status" role="status" aria-live="polite" />
+                <div className="fxp-actions">
+                    <button className="fxp-button" type="button" data-action="cancel">Cancelar</button>
+                    <button className="fxp-button fxp-primary" type="button" data-action="apply">Aplicar al campo</button>
+                </div>
+            </dialog>
+        );
+        const dialog = fragment.querySelector('dialog');
+        const draft = fragment.querySelector('textarea');
+        const preview = fragment.querySelector<HTMLElement>('.fxp-preview');
+        const syntax = fragment.querySelector<HTMLSelectElement>('[name=syntax]');
+        const status = fragment.querySelector<HTMLElement>('.fxp-status');
+        if (!dialog || !draft || !preview || !syntax || !status) return;
+        document.body.append(fragment);
+        this.modal = { dialog, draft, preview, syntax, status, release: bindModal(dialog, source.anchor) };
+        dialog.addEventListener('cancel', event => { event.preventDefault(); this.close(); });
+        dialog.addEventListener('close', () => { if (this.modal?.dialog === dialog) this.close(); });
+        dialog.addEventListener('click', event => this.click(event));
+        draft.addEventListener('input', () => this.update());
+        syntax.addEventListener('change', () => { this.preferred = syntax.value === 'xml' ? 'xml' : 'bb'; });
+        dialog.showModal();
+        draft.focus({ preventScroll:true });
+        draft.setSelectionRange(0, draft.value.length);
+        this.update();
+    }
+    dispose(): void { this.close(); this.style.remove(); }
+    private close(): void {
+        const previous = this.modal;
+        const anchor = this.source?.anchor;
+        this.modal = null;
+        this.source = null;
+        previous?.release();
+        if (previous?.dialog.open) previous.dialog.close();
+        previous?.dialog.remove();
+        if (anchor?.isConnected) anchor.focus({ preventScroll:true });
+    }
+    private update(): void {
+        const modal = this.modal;
+        if (!modal) return;
+        const parsed = parseMarkup(modal.draft.value);
+        modal.preview.replaceChildren(render2Frag(<>{parsed.nodes.map(nodeView)}</>));
+    }
+    private value(name: string): string {
+        return this.modal?.dialog.querySelector<HTMLInputElement | HTMLSelectElement>('[name="' + name + '"]')?.value ?? '';
+    }
+    private markValue(mark: Mark): string {
+        switch (mark) {
+            case 'color': return this.value('colour');
+            case 'highlight': case 'font': case 'size': return this.value(mark);
+            case 'gradient': return this.value('gradient1') + ',' + this.value('gradient2');
+            default: return '';
+        }
+    }
+    private edit(transform: (text: string) => string): void {
+        const draft = this.modal?.draft;
+        if (!draft) return;
+        const all = draft.selectionStart === draft.selectionEnd;
+        const start = all ? 0 : draft.selectionStart;
+        const end = all ? draft.value.length : draft.selectionEnd;
+        const value = transform(draft.value.slice(start, end));
+        draft.setRangeText(value, start, end, 'select');
+        draft.focus({ preventScroll:true });
+        this.update();
+    }
+    private click(event: MouseEvent): void {
+        if (!event.isTrusted || !(event.target instanceof Element) || !this.modal) return;
+        const button = event.target.closest('button');
+        const colour = button?.dataset.colour;
+        if (colour && PALETTE.some(value => value === colour)) {
+            const input = this.modal.dialog.querySelector<HTMLInputElement>('[name=colour]');
+            if (input) input.value = colour;
+            const [open, close] = wrappers('color', colour, this.modal.syntax.value === 'xml' ? 'xml' : 'bb');
+            this.edit(text => open + text + close);
+            return;
+        }
+        const mark = button?.dataset.mark;
+        if (mark && ['b','i','u','s','sup','sub','color','highlight','gradient','font','size','spoiler'].includes(mark)) {
+            const typed = mark as Mark;
+            const [open, close] = wrappers(typed, this.markValue(typed), this.modal.syntax.value === 'xml' ? 'xml' : 'bb');
+            this.edit(text => text.startsWith(open) && text.endsWith(close) ? text.slice(open.length, -close.length) : open + text + close);
+            return;
+        }
+        switch (button?.dataset.action) {
+            case 'cancel': this.close(); return;
+            case 'clear': this.edit(removeFormatting); return;
+            case 'whole':
+                if (!this.source) return;
+                this.scopeWhole = true;
+                this.modal.draft.value = this.source.whole;
+                this.modal.draft.focus({ preventScroll:true });
+                this.modal.draft.select();
+                this.update();
+                this.modal.status.textContent = 'Editando todo el campo.';
+                return;
+            case 'apply':
+                if (!this.source) return;
+                if (this.source.apply(this.modal.draft.value, this.scopeWhole)) this.close();
+                else this.modal.status.textContent = 'El campo cambió o el texto supera su límite. No se ha modificado.';
+                return;
+        }
+    }
+}

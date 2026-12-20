@@ -15,7 +15,12 @@ const main = '<!doctype html><meta name="viewport" content="width=device-width, 
     '<div class="comment-text"><a href="https://ficrol.com/image/41#fxp-img-v1">https://ficrol.com/image/41#fxp-img-v1</a></div>' +
     '<div class="post-text">[color=evil]Not styled[/color] &lt;script&gt;bad&lt;/script&gt;</div>' +
     '<div class="chat-form"><textarea></textarea><button type="button">Send</button></div>' +
-    '<div class="comment-form"><textarea></textarea></div></body>';
+    '<div class="comment-form"><textarea></textarea></div>' +
+    '<style>body.msn-mode .card{background:#dceffc;color:#183b72;border-radius:4px}body.msn-mode .btn-primary{background:#2469a5;color:white}body.msn-mode input{background:#fff;border:1px solid #6f9cc9}</style>' +
+    '<div class="card"><label>Title<input name="title" value="Hello Kitty" maxlength="60"></label><div contenteditable="true" id="rich">A rich title</div>' +
+    '<button class="btn-primary">Native primary</button><input readonly value="No"></div>' +
+    '<form><input type="text" name="login"><input type="password" name="password"></form>' +
+    '<div class="custom-title">&lt;strong&gt;Title&lt;/strong&gt;</div></body>';
 const listing = '<!doctype html><body><a href="/character/Kitty/images/create">Crear álbum</a></body>';
 const creation = '<!doctype html><body><form method="post" action="/character/Kitty/images/create">' +
     '<label>Nombre<input name="title"></label><label>Privacidad<select name="privacy"><option value="friends">Amigos</option>' +
@@ -41,7 +46,7 @@ interface Fixture {
     photoRequests: string[];
 }
 
-async function fixture(bundle: string): Promise<Fixture> {
+async function fixture(bundle: string, albumMarkup = album): Promise<Fixture> {
     const page = await browser.newPage({ viewport: { width: 900, height: 900 } });
     const creations: URLSearchParams[] = [];
     const photoRequests: string[] = [];
@@ -68,7 +73,7 @@ async function fixture(bundle: string): Promise<Fixture> {
             }
             await route.fulfill({ contentType: 'text/html; charset=utf-8', body: creation }); return;
         }
-        if (url.pathname === '/character/Kitty/album/7') { await route.fulfill({ contentType: 'text/html; charset=utf-8', body: album }); return; }
+        if (url.pathname === '/character/Kitty/album/7') { await route.fulfill({ contentType: 'text/html; charset=utf-8', body: albumMarkup }); return; }
         await route.fulfill({ contentType: 'text/html; charset=utf-8', body: main });
     });
     await page.goto(origin + '/messages');
@@ -108,9 +113,14 @@ test('composer inserts formatting and an existing public image without submittin
         const composer = page.locator('.chat-form textarea');
         await composer.fill('hello world');
         await composer.evaluate((editor: HTMLTextAreaElement) => editor.setSelectionRange(6, 11));
-        await page.locator('.chat-form').getByRole('button', { name: 'Negrita' }).click();
+        await page.getByRole('button', { name: 'Formato Aa' }).click();
+        const editor = page.getByRole('dialog', { name:'Editor de formato FicRol Plus' });
+        await editor.getByRole('button', { name:'Negrita' }).click();
+        assert.equal(await editor.locator('.fxp-preview strong').textContent(), 'world');
+        await editor.getByRole('button', { name:'Aplicar al campo' }).click();
         assert.equal(await composer.inputValue(), 'hello [b]world[/b]');
-        await page.locator('.chat-form').getByRole('button', { name: 'Adjuntar escena' }).click();
+        await composer.focus();
+        await page.getByRole('button', { name: 'Adjuntar escena' }).click();
         const dialog = page.getByRole('dialog');
         await dialog.getByLabel('Enlace o ID de FicRol').fill('41');
         await dialog.getByRole('button', { name: 'Insertar enlace' }).click();
@@ -125,7 +135,7 @@ test('album wizard creates public album using native form and detects photo uplo
     try {
         const comment = page.locator('.comment-form textarea');
         await comment.fill('Mi turno');
-        await page.locator('.comment-form').getByRole('button', { name: 'Adjuntar escena' }).click();
+        await page.getByRole('button', { name: 'Adjuntar escena' }).click();
         const dialog = page.getByRole('dialog');
         await dialog.getByLabel('Tu personaje (nombre de usuario o enlace de perfil)').fill('Kitty');
         await dialog.getByLabel('Imagen', { exact: true }).setInputFiles({ name: 'test.png', mimeType: 'image/png', buffer: png });
@@ -144,7 +154,24 @@ test('album wizard creates public album using native form and detects photo uplo
                 link.dataset.id = '42';
                 link.href = 'https://ficrol.com/image/42';
                 link.textContent = 'New uploaded image';
-                document.body.append(link);
+                const card = document.createElement('div');
+                card.className = 'card';
+                const menu = document.createElement('div');
+                menu.className = 'dropdown';
+                const toggle = document.createElement('button');
+                toggle.className = 'dropdown-toggle';
+                toggle.textContent = 'Opciones';
+                const hide = document.createElement('button');
+                hide.textContent = '🙈 Ocultar del perfil';
+                hide.hidden = true;
+                toggle.addEventListener('click', () => { hide.hidden = false; });
+                hide.addEventListener('click', () => {
+                    hide.textContent = 'Mostrar en el perfil';
+                    window.parent.document.body.dataset.hiddenPhoto = '42';
+                });
+                menu.append(toggle, hide);
+                card.append(link, menu);
+                document.body.append(card);
             });
         });
         await dialog.getByRole('button', { name: 'Subir imagen al álbum' }).click();
@@ -152,6 +179,95 @@ test('album wizard creates public album using native form and detects photo uplo
         await dialog.getByLabel(/Confirmo que es mi álbum público/).check();
         await dialog.getByRole('button', { name: 'Subir imagen al álbum' }).click();
         await dialog.waitFor({ state: 'detached' });
+        assert.equal(await page.locator('body').getAttribute('data-hidden-photo'), '42');
         assert.match(await comment.inputValue(), /Mi turno https:\/\/ficrol\.com\/image\/42#fxp-img-v1/);
     } finally { await page.close(); }
+});
+
+test('generic title and contenteditable formatting, HTML syntax, theme and mobile modal bounds', async () => {
+    for (const bundle of [extension, webkit]) {
+        const { page } = await fixture(bundle);
+        try {
+            await page.setViewportSize({ width:320, height:500 });
+            await page.evaluate(() => document.body.classList.add('msn-mode'));
+            const title = page.locator('input[name=title]');
+            await title.focus();
+            await title.evaluate((input: HTMLInputElement) => input.setSelectionRange(6,11));
+            await page.getByRole('button', { name:'Formato Aa' }).click();
+            const dialog = page.getByRole('dialog', { name:'Editor de formato FicRol Plus' });
+            await dialog.getByLabel('Sintaxis').selectOption('xml');
+            await dialog.getByRole('button', { name:'Negrita' }).click();
+            assert.equal(await dialog.getByLabel('Texto y formato').inputValue(), '<b>Kitty</b>');
+            assert.equal(await dialog.locator('.fxp-preview strong').textContent(), 'Kitty');
+            const bounds = await dialog.boundingBox();
+            assert.ok(bounds && bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= 320 && bounds.y + bounds.height <= 500);
+            assert.equal(await dialog.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(220, 239, 252)');
+            await dialog.getByRole('button', { name:'Aplicar al campo' }).click();
+            assert.equal(await title.inputValue(), 'Hello <b>Kitty</b>');
+            assert.equal(await page.locator('.custom-title strong').textContent(), 'Title');
+            const rich = page.locator('#rich');
+            await rich.focus();
+            await rich.evaluate(el => {
+                const range = document.createRange();
+                range.selectNodeContents(el);
+                document.getSelection()?.removeAllRanges();
+                document.getSelection()?.addRange(range);
+            });
+            await page.getByRole('button', { name:'Formato Aa' }).click();
+            await dialog.getByRole('button', { name:'Cursiva' }).click();
+            await dialog.getByRole('button', { name:'Aplicar al campo' }).click();
+            assert.equal(await rich.textContent(), '<i>A rich title</i>');
+            await page.locator('input[name=login]').focus();
+            await page.locator('.fxp-launcher').waitFor({ state:'hidden' });
+            await page.locator('input[type=password]').focus();
+            assert.equal(await page.locator('.fxp-launcher').isVisible(), false);
+        } finally { await page.close(); }
+    }
+});
+
+test('native upload flag is marked before file change and unknown hiding controls do not insert automatically', async () => {
+    for (const withFlag of [true,false]) {
+        const fixtureAlbum = '<body><h2>FicRolPlus</h2><form><input type="file" accept="image/*">' +
+            (withFlag ? '<label><input type="checkbox" name="hide">Ocultar del perfil</label>' : '') +
+            '</form><div class="card"><a class="js_lightbox" href="/image/41" data-id="41">Old image</a>' +
+            '<button onclick="window.parent.document.body.dataset.oldClicked=\'yes\'">Ocultar del perfil</button></div></body>';
+        const { page } = await fixture(extension, fixtureAlbum);
+        try {
+            const comment = page.locator('.comment-form textarea');
+            await comment.fill('Mi turno');
+            await page.getByRole('button', { name:'Adjuntar escena' }).click();
+            const dialog = page.getByRole('dialog');
+            await dialog.getByLabel('Tu personaje (nombre de usuario o enlace de perfil)').fill('Kitty');
+            await dialog.getByLabel('Imagen', { exact:true }).setInputFiles({ name:'test.png', mimeType:'image/png', buffer:png });
+            await dialog.getByRole('button', { name:'Buscar o crear álbum público' }).click();
+            const frame = page.frameLocator('iframe[title="Álbum de FicRol"]');
+            const input = frame.locator('input[type=file]');
+            await input.waitFor();
+            await input.evaluate((file: HTMLInputElement) => {
+                file.addEventListener('change', () => {
+                    const hidden = file.form?.querySelector<HTMLInputElement>('[name=hide]');
+                    window.parent.document.body.dataset.uploadHidden = String(hidden?.checked ?? false);
+                    const link = document.createElement('a');
+                    link.className = 'js_lightbox';
+                    link.dataset.id = '42';
+                    link.href = '/image/42';
+                    link.textContent = 'New photo';
+                    document.body.append(link);
+                });
+            });
+            await dialog.getByLabel(/Confirmo que es mi álbum público/).check();
+            await dialog.getByRole('button', { name:'Subir imagen al álbum' }).click();
+            if (withFlag) {
+                await dialog.waitFor({ state:'detached' });
+                assert.match(await comment.inputValue(), /image\/42#fxp-img-v1/);
+                assert.equal(await page.locator('body').getAttribute('data-upload-hidden'), 'true');
+            } else {
+                await frame.locator('a[data-id="42"]').waitFor();
+                await dialog.getByText('No se ha podido confirmar «Ocultar del perfil».', { exact:false }).waitFor();
+                assert.equal(await comment.inputValue(), 'Mi turno');
+                assert.equal(await page.locator('body').getAttribute('data-upload-hidden'), 'false');
+            }
+            assert.equal(await page.locator('body').getAttribute('data-old-clicked'), null);
+        } finally { await page.close(); }
+    }
 });

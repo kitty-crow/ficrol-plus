@@ -1,15 +1,13 @@
 import { render2Frag } from '../../core/reactHelpers.tsx';
 import { SITE_ORIGIN } from '../../core/site.ts';
 import { ALBUM_NAME, imageReference, photoId } from '../fxp/protocol.ts';
+import { bindModal } from '../fxp/theme.ts';
 import { PhotoResolver } from '../fxp/photos.ts';
 import { albumFileInput, albumLink, albumListURL, albumLocation, characterName, createAlbumControl,
-    fillCreationForm, findCreationForm, isRasterFile, photoIds, sameCharacter } from './album.ts';
+    fillCreationForm, findCreationForm, isRasterFile, markUploadHidden, profileHideControl, photoIds, sameCharacter } from './album.ts';
 import type { AlbumLocation } from './album.ts';
 
 const STYLE = `
-.fxp-dialog {width:min(720px,92vw);max-height:90vh;overflow:auto;padding:16px;border:1px solid #8886;border-radius:12px;
-background:Canvas;color:CanvasText;box-shadow:0 12px 40px #0005;}
-.fxp-dialog::backdrop {background:#0007;}
 .fxp-dialog h2 {font-size:1.15rem;margin:0;}
 .fxp-dialog fieldset {border:1px solid #8886;border-radius:8px;margin:12px 0;padding:10px;display:grid;gap:8px;}
 .fxp-dialog legend {font-size:1rem;width:auto;padding:0 5px;}
@@ -54,6 +52,7 @@ export class AttachmentWizard {
     private resolver = new PhotoResolver();
     private active: Controls | null = null;
     private observer: MutationObserver | null = null;
+    private releaseTheme: (() => void) | null = null;
     private character = '';
     private album: AlbumLocation | null = null;
     private openedCreation = false;
@@ -61,6 +60,10 @@ export class AttachmentWizard {
     private before: Set<string> | null = null;
     private finishing = false;
     private candidateAttempt = '';
+    private preHidden = false;
+    private hideClicked = false;
+    private hideMenuOpened = false;
+    private hidePageOpened = false;
     private insert: ((reference: string) => boolean) | null = null;
 
     constructor() {
@@ -68,13 +71,13 @@ export class AttachmentWizard {
         document.head.append(this.style);
     }
 
-    open(insert: (reference: string) => boolean): void {
+    open(insert: (reference: string) => boolean, anchor: HTMLElement): void {
         this.close();
         this.resolver = new PhotoResolver();
         const fragment = render2Frag(
-            <dialog className="fxp-dialog" aria-label="Adjuntar una escena con FicRol Plus">
+            <dialog className="fxp-modal fxp-dialog" aria-label="Adjuntar una escena con FicRol Plus">
                 <h2>Adjuntar escena</h2>
-                <p>Las imágenes del álbum {ALBUM_NAME} son públicas, también cuando se enlazan desde un chat privado.</p>
+                <p>Las imágenes del álbum {ALBUM_NAME} son públicas, también cuando se enlazan desde un chat privado. Las escenas nuevas se ocultan del perfil.</p>
                 <fieldset>
                     <legend>Usar una escena existente</legend>
                     <label>Enlace o ID de FicRol<input name="existing" placeholder={SITE_ORIGIN + '/image/123'} /></label>
@@ -104,6 +107,7 @@ export class AttachmentWizard {
             button.addEventListener('click', event => { if (event.isTrusted) this.action(button.dataset.action ?? ''); });
         }
         document.body.append(fragment);
+        this.releaseTheme = bindModal(dialog, anchor);
         dialog.showModal();
     }
 
@@ -113,6 +117,8 @@ export class AttachmentWizard {
     }
 
     private close(): void {
+        this.releaseTheme?.();
+        this.releaseTheme = null;
         this.observer?.disconnect();
         this.observer = null;
         const current = this.active;
@@ -122,6 +128,7 @@ export class AttachmentWizard {
         this.album = null;
         this.before = null;
         this.candidateAttempt = '';
+        this.preHidden = this.hideClicked = this.hideMenuOpened = this.hidePageOpened = false;
         this.openedCreation = this.submittedCreation = this.finishing = false;
         current?.dialog.remove();
     }
@@ -142,6 +149,7 @@ export class AttachmentWizard {
 
     private insertExisting(): void {
         const id = photoId(this.active?.existing.value.trim() ?? '');
+        if (this.candidateAttempt && id === this.candidateAttempt) { this.status('Confirma primero que la escena nueva está oculta del perfil en el panel.'); return; }
         if (!id) { this.status('Introduce un enlace válido de FicRol o un ID de escena.'); return; }
         this.resolver = new PhotoResolver();
         void this.complete(id);
@@ -168,7 +176,7 @@ export class AttachmentWizard {
         const character = characterName(this.active?.character.value ?? '');
         if (!character) { this.status('Indica el perfil de tu personaje.'); return; }
         window.open(this.album?.url ?? albumListURL(character), '_blank', 'noopener,noreferrer');
-        this.status('Crea o abre el álbum público en FicRol, sube la imagen y pega el enlace de la escena arriba.');
+        this.status('Crea o abre el álbum público en FicRol, sube la imagen, selecciona Ocultar del perfil y pega el enlace de la escena arriba.');
     }
 
     private watchFrame(): void {
@@ -186,6 +194,10 @@ export class AttachmentWizard {
     private inspect(doc: Document): void {
         const current = this.active;
         if (!current || current.frame.contentDocument !== doc || !this.character || this.finishing) return;
+        if (this.candidateAttempt && photoId(doc.URL) === this.candidateAttempt) {
+            this.inspectHidden(doc, this.candidateAttempt);
+            return;
+        }
         const location = albumLocation(doc.URL);
         if (location && sameCharacter(location.character, this.character) &&
             (this.album?.id === location.id || this.namedAlbum(doc))) {
@@ -240,12 +252,42 @@ export class AttachmentWizard {
             return;
         }
         const newPhotos = Array.from(photoIds(doc)).filter(id => !this.before?.has(id));
-        if (newPhotos.length === 1 && newPhotos[0] && newPhotos[0] !== this.candidateAttempt) {
+        if (newPhotos.length === 1 && newPhotos[0]) {
             this.candidateAttempt = newPhotos[0];
-            void this.complete(newPhotos[0]);
+            this.inspectHidden(doc, newPhotos[0]);
             return;
         }
         if (newPhotos.length > 1) this.status('Han aparecido varias escenas. Pega el enlace de la que deseas insertar.');
+    }
+
+    private inspectHidden(doc: Document, id: string): void {
+        const current = this.active;
+        if (!current || this.finishing) return;
+        const control = profileHideControl(doc, id);
+        if (control.kind === 'hidden') { void this.complete(id); return; }
+        if (control.kind === 'menu' && !this.hideMenuOpened) {
+            this.hideMenuOpened = true;
+            control.element.click();
+            this.status('Abriendo las opciones de la escena recién subida…');
+            return;
+        }
+        if (control.kind === 'action' && !this.hideClicked) {
+            this.hideClicked = true;
+            control.element.click();
+            this.status('Ocultando del perfil la escena recién subida…');
+            // Native controls may change synchronously; observe the inverse action too.
+            queueMicrotask(() => { if (this.active === current && current.frame.contentDocument === doc) this.inspectHidden(doc, id); });
+            return;
+        }
+        if (control.kind === 'missing' && !this.hidePageOpened && photoId(doc.URL) !== id) {
+            this.hidePageOpened = true;
+            this.hideMenuOpened = false;
+            current.frame.src = SITE_ORIGIN + '/image/' + id;
+            this.status('Comprobando las opciones de visibilidad de la nueva escena…');
+            return;
+        }
+        if (control.kind === 'missing' && this.preHidden && !this.hideClicked) { void this.complete(id); return; }
+        this.status('No se ha podido confirmar «Ocultar del perfil». Oculta esta escena en el panel antes de insertar su enlace.');
     }
 
     private upload(): void {
@@ -260,6 +302,9 @@ export class AttachmentWizard {
         }
         const input = albumFileInput(doc);
         if (!input) { this.status('Control de subida no reconocido. Usa el formulario de FicRol manualmente.'); return; }
+        const hidden = markUploadHidden(input);
+        if (hidden === 'failed') { this.status('No se pudo marcar Ocultar del perfil. Revisa la opción antes de subir.'); return; }
+        this.preHidden = hidden === 'marked';
         const before = photoIds(doc);
         try {
             const transfer = new DataTransfer();

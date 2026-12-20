@@ -18,6 +18,8 @@ Shared source and adapters:
 - [Information stylesheet](modules/features/info/style.md)
 - [FXP parser and reference format](modules/features/fxp/protocol.md)
 - [Public photo resolution](modules/features/fxp/photos.md)
+- [Graphical formatting editor](modules/features/fxp/editor.md)
+- [Shared UI theme and viewport](modules/features/fxp/theme.md)
 - [Fox markup rendering](modules/features/fxp/render.md)
 - [Album control discovery](modules/features/attachments/album.md)
 - [Attachment wizard](modules/features/attachments/wizard.md)

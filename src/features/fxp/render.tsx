@@ -4,10 +4,10 @@ import { imageReference, markedPhotoId, parseMarkup } from './protocol.ts';
 import type { FxpNode } from './protocol.ts';
 import { PhotoResolver } from './photos.ts';
 
-const NAMES = '.post-author, .comment-author, .profile-name, .profile-name a, .js_user-popover > a, .conversation .message-author';
+const NAMES = '.post-author, .comment-author, .profile-name, .profile-name a, .js_user-popover > a, .conversation .message-author, .post-title, .album-title, .character-name, .user-name, .profile-title, h1, h2, h3, h4, h5, h6';
 const CONTENT = '.post-text, .comment-text, .js_comment-text, .comment-message, .comment-body, .conversation.clearfix, .conversation .message-text, .conversation .message-content';
 const TARGETS = NAMES + ', ' + CONTENT;
-const EXCLUDED = 'script, style, textarea, input, select, button, pre, code, [contenteditable]:not([contenteditable="false"]), .fxp-rendered, .fxp-controls, .fxp-dialog, .js_readmore_toggle';
+const EXCLUDED = 'script, style, textarea, input, select, button, pre, code, [contenteditable]:not([contenteditable="false"]), .fxp-rendered, .fxp-controls, .fxp-modal, .fxp-launcher, .fxp-dialog, .js_readmore_toggle';
 
 function imageNode(id: string): ReactElement {
     return <a className="fxp-attachment" data-fxp-photo={id} href={imageReference(id)}>
@@ -15,7 +15,7 @@ function imageNode(id: string): ReactElement {
     </a>;
 }
 
-function nodeView(node: FxpNode, key: number): ReactElement {
+export function nodeView(node: FxpNode, key: number): ReactElement {
     if (node.kind === 'text') return <span key={key}>{node.text}</span>;
     if (node.kind === 'image') return <span key={key}>{imageNode(node.id)}</span>;
     const children = node.children.map(nodeView);
@@ -24,6 +24,10 @@ function nodeView(node: FxpNode, key: number): ReactElement {
         case 'i': return <em key={key}>{children}</em>;
         case 'u': return <u key={key}>{children}</u>;
         case 's': return <s key={key}>{children}</s>;
+        case 'sup': return <sup key={key}>{children}</sup>;
+        case 'sub': return <sub key={key}>{children}</sub>;
+        case 'size': return <span key={key} style={{ fontSize: node.value + 'px' }}>{children}</span>;
+        case 'highlight': return <span key={key} style={{ backgroundColor: node.value }}>{children}</span>;
         case 'color': return <span key={key} style={{ color: node.value }}>{children}</span>;
         case 'gradient': return <span key={key} className="fxp-gradient" style={{
             color: node.value.split(',')[0], backgroundImage: 'linear-gradient(90deg,' + node.value + ')'
@@ -100,7 +104,23 @@ export class FxpRenderer {
     private scan(root: Element): void {
         const targets = root.matches(TARGETS) ? [root, ...root.querySelectorAll(TARGETS)] : Array.from(root.querySelectorAll(TARGETS));
         for (const target of targets) this.renderTarget(target);
+        this.renderOtherText(root);
         for (const anchor of root.querySelectorAll<HTMLAnchorElement>('a[data-fxp-photo]')) this.watch(anchor);
+    }
+
+    private renderOtherText(root: Element): void {
+        if (root.closest(EXCLUDED)) return;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const texts: Text[] = [];
+        for (let cursor = walker.nextNode(); cursor; cursor = walker.nextNode()) {
+            if (cursor instanceof Text && /[\[<]/.test(cursor.data)) texts.push(cursor);
+        }
+        for (const text of texts) {
+            const parent = text.parentElement;
+            if (!parent || parent.closest(EXCLUDED + ',form,nav,header,footer,label,option,[role=menu]') || parent.closest(TARGETS)) continue;
+            const parsed = parseMarkup(text.data, false);
+            if (parsed.changed) text.replaceWith(render2Frag(<span className="fxp-rendered">{parsed.nodes.map(nodeView)}</span>));
+        }
     }
 
     private renderTarget(target: Element): void {
@@ -131,7 +151,7 @@ export class FxpRenderer {
     }
 
     private watch(anchor: HTMLAnchorElement): void {
-        if (this.watched.has(anchor)) return;
+        if (this.watched.has(anchor) || anchor.closest('.fxp-modal,.fxp-launcher')) return;
         this.watched.add(anchor);
         this.viewport.observe(anchor);
     }

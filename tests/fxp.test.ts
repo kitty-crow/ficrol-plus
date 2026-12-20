@@ -62,3 +62,19 @@ test('album navigation only permits FicRol character and album routes', () => {
     assert.equal(characterName('https://evil.example/character/Kitty_Crow'), null);
     assert.equal(albumLocation('https://evil.example/Kitty_Crow/album/42'), null);
 });
+
+test('BB colour alias and allowlisted HTML/XML syntax share safe typed formatting', () => {
+    const result = parseMarkup('[colour=#112233]<strong>Kitty</strong>[/color]');
+    assert.deepEqual(result.nodes, [{ kind:'mark', mark:'color', value:'#112233', children:[
+        { kind:'mark', mark:'b', value:'', children:[{ kind:'text', text:'Kitty' }] }
+    ] }]);
+    assert.deepEqual(parseMarkup('<font colour="#aabbcc">Name</font>').nodes, [
+        { kind:'mark', mark:'color', value:'#aabbcc', children:[{ kind:'text', text:'Name' }] }
+    ]);
+    assert.equal(parseMarkup('<span style="font-size: 24px;">Nice</span>').changed, true);
+    for (const raw of ['<b onclick="alert(1)">bad</b>', '<img src=x onerror=alert(1)>',
+        '<span style="color:red; background:url(https://evil.example)">X</span>',
+        '<font color="red">X</font>', '<script>bad</script>', '<b>Mixed[/b]']) {
+        assert.equal(parseMarkup(raw).changed, false, raw);
+    }
+});
