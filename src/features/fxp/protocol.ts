@@ -95,7 +95,10 @@ function inlineStyle(value: string, allowMedia: boolean): { mark: Mark | null; v
             const gradient = /^linear-gradient\(\s*(\d+)deg\s*,\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)$/i.exec(val);
             if (!gradient) break;
             kind = 'bggradient';
-            val = [gradient[2], gradient[3], gradient[1]].join(',');
+            const angle = gradient[1] ?? '';
+            const first = gradient[2] ?? '';
+            const second = gradient[3] ?? '';
+            val = [first, second, angle].join(',');
             break;
         }
         case 'font-family': kind = 'font'; break;

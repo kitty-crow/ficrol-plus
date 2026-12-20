@@ -35,8 +35,12 @@ export function eligibleEditor(target: Element | null): Editor | null {
     return null;
 }
 /** Find the native chat toolbar inside this editor's own composer, never a different chat. */
+function parentComposer(composer: Element): Element | null {
+    const parent = composer.parentElement;
+    return parent ? parent.closest('.x-form,.chat-form') : null;
+}
 function chatToolbar(editor: Editor): HTMLUListElement | null {
-    for (let composer = editor.closest('.x-form,.chat-form'); composer; composer = composer.parentElement?.closest('.x-form,.chat-form') ?? null) {
+    for (let composer = editor.closest('.x-form,.chat-form'); composer; composer = parentComposer(composer)) {
         const tools = Array.from(composer.querySelectorAll<HTMLUListElement>('ul.x-form-tools'))
             .filter(list => list.querySelector(':scope > .js_emoji-menu-toggle') && list.querySelector(':scope > .js_post-message'));
         if (tools.length === 1) return tools[0] ?? null;
@@ -238,9 +242,11 @@ export class FxpComposer {
         const active = eligibleEditor(document.activeElement);
         if (active) this.editor = active;
         const editor = this.editor;
+        const toolbar = editor ? chatToolbar(editor) : null;
+        const toolbarFocused = toolbar !== null && toolbar.contains(document.activeElement);
         if (!editor || !editor.isConnected || eligibleEditor(editor) !== editor ||
             (!active && !this.launcher.contains(document.activeElement) && !this.formatItem.contains(document.activeElement) &&
-                !this.attachItem.contains(document.activeElement) && !chatToolbar(editor)?.contains(document.activeElement))) {
+                !this.attachItem.contains(document.activeElement) && !toolbarFocused)) {
             this.hide();
             return;
         }

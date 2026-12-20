@@ -295,7 +295,7 @@ test('background gradient preview and modal-scoped undo and redo work in both bu
             const background = dialog.locator('.fxp-preview span[style*="background-image"]');
             assert.match(await background.evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient\(135deg/);
             await page.evaluate(() => document.addEventListener('keydown', event => {
-                if (event.key.toLowerCase() === 'z') document.body.dataset.undoLeaked = 'true';
+                if (event.key.toLowerCase() === 'z') document.body.setAttribute('data-undo-leaked', 'true');
             }));
             await draft.press('Control+z');
             assert.equal(await draft.inputValue(), 'world');
@@ -358,7 +358,7 @@ test('small chat controls dock beside emoji and send in the active native toolba
             const format = tools.getByRole('button', { name:'Formato Aa' });
             await format.waitFor();
             assert.equal(await page.locator('.fxp-launcher').isVisible(), false);
-            assert.deepEqual(await tools.locator(':scope > li').evaluateAll(items => items.map(item => item.getAttribute('data-fxp-tool') ?? item.className)),
+            assert.deepEqual(await tools.locator(':scope > li').evaluateAll((items: Element[]): string[] => items.map((item: Element): string => item.getAttribute('data-fxp-tool') ?? item.getAttribute('class') ?? '')),
                 ['js_chat-colors-menu-toggle', 'js_emoji-menu-toggle', 'format', 'attach', 'js_post-message']);
             const send = await tools.locator('.js_post-message').boundingBox();
             const attach = await tools.getByRole('button', { name:'Adjuntar escena' }).boundingBox();
