@@ -30,6 +30,7 @@ export const INFO_STYLE = `
                     display:grid !important; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
                     align-items:center !important; width:100% !important; min-width:0 !important;
                     padding:0 !important; margin:0 !important; gap:0;
+                    position:relative !important; top:8px !important;
                 }
                 .navbar-wrapper > ul.ficrol-footer-nav::before,
                 .navbar-wrapper > ul.ficrol-footer-nav::after { display:none !important; }
