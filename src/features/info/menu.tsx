@@ -15,15 +15,24 @@ export class InfoMenu {
     private readonly item: HTMLLIElement;
     private readonly button: HTMLButtonElement;
     private nav: HTMLElement | null = null;
-    private readonly brand = document.createElement('img');
+    private readonly brand = document.createElement('span');
     private frame = 0;
     private readonly mutations = new MutationObserver(() => this.schedule());
 
     constructor(private readonly platform: Platform, private preferences: Preferences) {
         this.brand.className = 'ficrol-plus-header-brand';
-        this.brand.src = FICROL_PLUS_LOGO;
-        this.brand.alt = 'FicRol Plus';
-        this.brand.title = 'FicRol Plus';
+        this.brand.append(render2Frag(
+            <>
+                <a className="ficrol-plus-brand-trigger" href="https://kittycrow.dev" target="_blank" rel="noopener noreferrer" aria-label={platform.name + ' v' + platform.version}>
+                    <img src={FICROL_PLUS_LOGO} alt="FicRol Plus!" />
+                </a>
+                <span className="ficrol-plus-brand-popover">
+                    <strong>{platform.name}</strong>
+                    <span>v{platform.version}</span>
+                    <a href="https://kittycrow.dev" target="_blank" rel="noopener noreferrer">kittycrow.dev</a>
+                </span>
+            </>
+        ));
         this.style.textContent = INFO_STYLE;
         document.head.appendChild(this.style);
         const fragment = render2Frag(
@@ -187,11 +196,11 @@ export class InfoMenu {
     private reconcile(): void {
         this.frame = 0;
         const logo = Array.from(document.querySelectorAll<HTMLElement>('.logo-wrapper > a.logo')).find(visible) ?? null;
-        if (logo && this.brand.parentNode !== logo) logo.prepend(this.brand);
+        if (logo && logo.previousElementSibling !== this.brand) logo.before(this.brand);
         if (!logo) this.brand.remove();
         const nativeBrand = logo ? logo.querySelector<HTMLImageElement>('img:not(.ficrol-plus-header-brand)') : null;
         const height = nativeBrand ? nativeBrand.getBoundingClientRect().height : 0;
-        if (height > 0) this.brand.style.setProperty('--ficrol-brand-height', height + 'px');
+        if (height > 0) this.brand.style.setProperty('--ficrol-brand-height', Math.max(48, Math.ceil(height * 1.3)) + 'px');
         const moved = this.links.reconcile(this.preferences.compactFooter);
         const next = Array.from(document.querySelectorAll<HTMLElement>('.navbar-wrapper > ul')).find(visible) ?? null;
         if (next !== this.nav || (next && (this.item.parentNode !== next || next.firstElementChild !== this.item)) ||
