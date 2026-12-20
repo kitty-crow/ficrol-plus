@@ -1,6 +1,6 @@
 # FicRol Plus!
 
-An unofficial, browser-independent enhancement layer for [FicRol](https://ficrol.com/). The same strict TypeScript and TSX source produces a WebExtension and a script for embedding in an application with WebKit. It operates only on first-party FicRol pages and leaves advertisements, the site's authentication, uploads and server data unchanged.
+An unofficial, browser-independent enhancement layer for [FicRol](https://ficrol.com/). The same strict TypeScript and TSX source produces a WebExtension and a script for embedding in an application with WebKit. It operates only on first-party FicRol pages and leaves advertisements and authentication alone, and uses the site's native upload workflow only at the user's request.
 
 ## Build and install
 
@@ -23,6 +23,8 @@ npm run build
 - Collapsible conversation details and adjustable auto-scroll and encryption-notice visibility. Hiding the notice affects presentation only.
 - Site-themed information menu that can optionally relocate footers. The desktop browser default retains the original footer; compact mobile layouts use the compact menu.
 - Login-field autocomplete hints use the browser's own password manager. No credentials are read or stored by the extension.
+- Fox markup styles nicknames and content, including colour, gradients, fonts and spoilers.
+- Inline public image attachments use the character's FicRolPlus album and a versioned normal image link, never binary text or third-party hosting. See [FXP](docs/fxp.md) for syntax and the live-verification boundary.
 - Browser preferences are local to the FicRol origin; the native adapter delegates preferences to the embedding app.
 
 ## Verification
@@ -38,6 +40,6 @@ The browser tests use a synthetic, intercepted site fixture, not user accounts o
 
 Code Guards is a pinned Git submodule. Its native CPU mode persists completed context-window scores and model weights in `.cache/code-guards/` for reuse across scans. See [verification](docs/verification.md) for the setup, cache and commands.
 
-[Module documentation](docs/index.md) · [Swift embedding](docs/embedding.md) · [FicRol Extensions Protocol plan](docs/fxp.md)
+[Module documentation](docs/index.md) · [Swift embedding](docs/embedding.md) · [Fox markup and album attachments](docs/fxp.md)
 
 FicRol Plus! is independent of FicRol and is not an official product.

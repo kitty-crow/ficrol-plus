@@ -1,0 +1,64 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { imageReference, markedPhotoId, parseMarkup, photoId } from '../src/features/fxp/protocol.ts';
+import { safePhotoURL } from '../src/features/fxp/photos.ts';
+import { albumListURL, albumLocation, characterName } from '../src/features/attachments/album.ts';
+
+test('nested FXP marks produce typed, validated nodes', () => {
+    const result = parseMarkup('Hello [color=#AB12CD][b]Kitty[/b][/color]!');
+    assert.deepEqual(result, { changed: true, nodes: [
+        { kind: 'text', text: 'Hello ' },
+        { kind: 'mark', mark: 'color', value: '#ab12cd', children: [
+            { kind: 'mark', mark: 'b', value: '', children: [{ kind: 'text', text: 'Kitty' }] }
+        ] },
+        { kind: 'text', text: '!' }
+    ] });
+    assert.equal(parseMarkup('[gradient=#112233,#445566]Name[/gradient]').changed, true);
+    assert.equal(parseMarkup('[font=serif]Text[/font]').changed, true);
+    assert.equal(parseMarkup('[spoiler]Text[/spoiler]', false).changed, false);
+});
+
+test('malformed, unsafe, oversized and excessive-depth markup is literal', () => {
+    for (const raw of ['[color=url(javascript:alert(1))]X[/color]', '[b]Unclosed',
+        '[gradient=red,blue]Text[/gradient]', '[font=var(--x)]Text[/font]',
+        '[b]'.repeat(9) + 'X' + '[/b]'.repeat(9), 'x'.repeat(32769)]) {
+        const result = parseMarkup(raw);
+        assert.deepEqual(result, { nodes: [{ kind: 'text', text: raw }], changed: false });
+    }
+});
+
+test('image references preserve a clickable non-extension fallback and are ignored in nicknames', () => {
+    const reference = imageReference('12345');
+    assert.equal(reference, 'https://ficrol.com/image/12345#fxp-img-v1');
+    assert.equal(markedPhotoId(reference), '12345');
+    assert.equal(markedPhotoId('https://ficrol.com/image/12345'), null);
+    assert.deepEqual(parseMarkup(reference).nodes, [{ kind: 'image', id: '12345' }]);
+    assert.deepEqual(parseMarkup('[fp:img:12345]').nodes, [{ kind: 'image', id: '12345' }]);
+    assert.equal(parseMarkup(reference, false).changed, false);
+    for (const raw of ['https://evil.example/image/1', 'https://ficrol.com.evil.example/image/1',
+        'https://user@ficrol.com/image/1', 'https://ficrol.com/image/1?token=secret', '0', '0001']) {
+        assert.equal(photoId(raw), null);
+    }
+});
+
+test('public photo URLs are restricted to the observed FicRol photo CDN and raster assets', () => {
+    const valid = 'https://ficrol.nyc3.cdn.digitaloceanspaces.com/uploads/photos/2025/05/ficrol_post_photo_123.webp';
+    assert.equal(safePhotoURL(valid), valid);
+    for (const raw of ['https://example.com/image.png', 'javascript:alert(1)', 'data:image/png;base64,abc',
+        'https://ficrol.nyc3.cdn.digitaloceanspaces.com/uploads/photos/a.svg',
+        'https://ficrol.nyc3.cdn.digitaloceanspaces.com/uploads/photos/a.png?token=secret',
+        'https://ficrol.nyc3.cdn.digitaloceanspaces.com/uploads/logos/a.webp']) {
+        assert.equal(safePhotoURL(raw), null);
+    }
+});
+
+test('album navigation only permits FicRol character and album routes', () => {
+    assert.equal(characterName('Kitty_Crow'), 'Kitty_Crow');
+    assert.equal(characterName('https://ficrol.com/character/Kitty_Crow/images'), 'Kitty_Crow');
+    assert.equal(albumListURL('Kitty_Crow'), 'https://ficrol.com/character/Kitty_Crow/images');
+    assert.deepEqual(albumLocation('https://ficrol.com/Kitty_Crow/album/42'), {
+        character: 'Kitty_Crow', id: '42', url: 'https://ficrol.com/character/Kitty_Crow/album/42'
+    });
+    assert.equal(characterName('https://evil.example/character/Kitty_Crow'), null);
+    assert.equal(albumLocation('https://evil.example/Kitty_Crow/album/42'), null);
+});

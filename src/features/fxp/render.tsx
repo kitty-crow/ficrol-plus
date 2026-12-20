@@ -1,0 +1,150 @@
+import type { ReactElement } from 'react';
+import { render2Frag } from '../../core/reactHelpers.tsx';
+import { imageReference, markedPhotoId, parseMarkup } from './protocol.ts';
+import type { FxpNode } from './protocol.ts';
+import { PhotoResolver } from './photos.ts';
+
+const NAMES = '.post-author, .comment-author, .profile-name, .profile-name a, .js_user-popover > a, .conversation .message-author';
+const CONTENT = '.post-text, .comment-text, .js_comment-text, .comment-message, .comment-body, .conversation.clearfix, .conversation .message-text, .conversation .message-content';
+const TARGETS = NAMES + ', ' + CONTENT;
+const EXCLUDED = 'script, style, textarea, input, select, button, pre, code, [contenteditable]:not([contenteditable="false"]), .fxp-rendered, .fxp-controls, .fxp-dialog, .js_readmore_toggle';
+
+function imageNode(id: string): ReactElement {
+    return <a className="fxp-attachment" data-fxp-photo={id} href={imageReference(id)}>
+        <span className="fxp-photo-label">Escena de FicRol #{id}</span>
+    </a>;
+}
+
+function nodeView(node: FxpNode, key: number): ReactElement {
+    if (node.kind === 'text') return <span key={key}>{node.text}</span>;
+    if (node.kind === 'image') return <span key={key}>{imageNode(node.id)}</span>;
+    const children = node.children.map(nodeView);
+    switch (node.mark) {
+        case 'b': return <strong key={key}>{children}</strong>;
+        case 'i': return <em key={key}>{children}</em>;
+        case 'u': return <u key={key}>{children}</u>;
+        case 's': return <s key={key}>{children}</s>;
+        case 'color': return <span key={key} style={{ color: node.value }}>{children}</span>;
+        case 'gradient': return <span key={key} className="fxp-gradient" style={{
+            color: node.value.split(',')[0], backgroundImage: 'linear-gradient(90deg,' + node.value + ')'
+        }}>{children}</span>;
+        case 'font': return <span key={key} style={{ fontFamily: node.value }}>{children}</span>;
+        case 'spoiler': return <details key={key} className="fxp-spoiler"><summary>Mostrar spoiler</summary>{children}</details>;
+    }
+}
+
+const STYLE = `
+.fxp-rendered {white-space: inherit; overflow-wrap:anywhere;}
+.fxp-gradient {background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.fxp-attachment {display:inline-flex!important;flex-direction:column;align-items:flex-start;max-width:100%;vertical-align:middle;gap:4px;}
+.fxp-attachment img {display:block;max-width:100%;max-height:420px;object-fit:contain;border-radius:6px;}
+.fxp-photo-label {font-size:.85em;}
+.fxp-spoiler {display:block;}
+`;
+
+export class FxpRenderer {
+    private readonly resolver = new PhotoResolver();
+    private readonly style = document.createElement('style');
+    private readonly viewport = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting || !(entry.target instanceof HTMLAnchorElement)) continue;
+            this.viewport.unobserve(entry.target);
+            void this.load(entry.target);
+        }
+    }, { rootMargin: '160px' });
+    private readonly watched = new WeakSet<HTMLAnchorElement>();
+    private readonly mutations = new MutationObserver(records => this.changed(records));
+    private readonly pending = new Set<Element>();
+    private frame = 0;
+
+    constructor() {
+        this.style.textContent = STYLE;
+        document.head.append(this.style);
+        this.scan(document.body);
+        this.mutations.observe(document.body, { childList: true, subtree: true, characterData: true });
+    }
+
+    dispose(): void {
+        this.mutations.disconnect();
+        this.viewport.disconnect();
+        cancelAnimationFrame(this.frame);
+        this.pending.clear();
+        this.style.remove();
+    }
+
+    private changed(records: MutationRecord[]): void {
+        for (const record of records) {
+            if (record.target instanceof Element) this.queue(record.target);
+            else if (record.target.parentElement) this.queue(record.target.parentElement);
+            for (const node of record.addedNodes) {
+                if (node instanceof Element) this.queue(node);
+            }
+        }
+        if (!this.frame) this.frame = requestAnimationFrame(() => this.flush());
+    }
+
+    private queue(element: Element): void {
+        if (element.closest(EXCLUDED)) return;
+        this.pending.add(element.closest(TARGETS) ?? element);
+    }
+
+    private flush(): void {
+        this.frame = 0;
+        const roots = Array.from(this.pending);
+        this.pending.clear();
+        for (const root of roots) {
+            if (root.isConnected) this.scan(root);
+        }
+    }
+
+    private scan(root: Element): void {
+        const targets = root.matches(TARGETS) ? [root, ...root.querySelectorAll(TARGETS)] : Array.from(root.querySelectorAll(TARGETS));
+        for (const target of targets) this.renderTarget(target);
+        for (const anchor of root.querySelectorAll<HTMLAnchorElement>('a[data-fxp-photo]')) this.watch(anchor);
+    }
+
+    private renderTarget(target: Element): void {
+        if (target.closest(EXCLUDED)) return;
+        const namesOnly = target.matches(NAMES);
+        const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+        const texts: Text[] = [];
+        for (let cursor = walker.nextNode(); cursor; cursor = walker.nextNode()) {
+            if (cursor instanceof Text) texts.push(cursor);
+        }
+        for (const node of texts) this.renderText(node, target, namesOnly);
+        if (namesOnly) return;
+        // FicRol may auto-link the reference before the extension sees the text.
+        for (const anchor of target.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+            if (anchor.closest(EXCLUDED) || anchor.closest(NAMES)) continue;
+            const id = markedPhotoId(anchor.href);
+            if (id) anchor.replaceWith(render2Frag(<span className="fxp-rendered">{imageNode(id)}</span>));
+        }
+    }
+
+    private renderText(text: Text, target: Element, namesOnly: boolean): void {
+        const parent = text.parentElement;
+        if (!parent || parent.closest(EXCLUDED) || parent.closest(TARGETS) !== target) return;
+        if (!namesOnly && parent.closest('a')) return;
+        const result = parseMarkup(text.data, !namesOnly && !parent.closest('a'));
+        if (!result.changed) return;
+        text.replaceWith(render2Frag(<span className="fxp-rendered">{result.nodes.map(nodeView)}</span>));
+    }
+
+    private watch(anchor: HTMLAnchorElement): void {
+        if (this.watched.has(anchor)) return;
+        this.watched.add(anchor);
+        this.viewport.observe(anchor);
+    }
+
+    private async load(anchor: HTMLAnchorElement): Promise<void> {
+        const id = anchor.dataset.fxpPhoto;
+        if (!id) return;
+        const url = await this.resolver.resolve(id);
+        if (!url || !anchor.isConnected) return;
+        const image = render2Frag(<img src={url} alt={'Escena de FicRol #' + id} loading="lazy"
+            decoding="async" referrerPolicy="no-referrer" />).querySelector('img');
+        if (!image) return;
+        image.addEventListener('error', () => image.remove(), { once: true });
+        anchor.prepend(image);
+    }
+}
