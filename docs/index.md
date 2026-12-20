@@ -19,6 +19,7 @@ Shared source and adapters:
 - [FXP parser and reference format](modules/features/fxp/protocol.md)
 - [Public photo resolution](modules/features/fxp/photos.md)
 - [Graphical formatting editor](modules/features/fxp/editor.md)
+- [Formatting draft history](modules/features/fxp/history.md)
 - [Shared UI theme and viewport](modules/features/fxp/theme.md)
 - [Fox markup rendering](modules/features/fxp/render.md)
 - [Album control discovery](modules/features/attachments/album.md)

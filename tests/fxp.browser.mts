@@ -276,3 +276,53 @@ test('native upload flag is marked before file change and unknown hiding control
         } finally { await page.close(); }
     }
 });
+
+test('background gradient preview and modal-scoped undo and redo work in both bundles', async () => {
+    for (const bundle of [extension, webkit]) {
+        const { page } = await fixture(bundle);
+        try {
+            const composer = page.locator('.chat-form textarea');
+            await composer.fill('hello world');
+            await composer.evaluate((input: HTMLTextAreaElement) => input.setSelectionRange(6, 11));
+            await page.getByRole('button', { name: 'Formato Aa' }).click();
+            const dialog = page.getByRole('dialog', { name: 'Editor de formato FicRol Plus' });
+            const draft = dialog.getByLabel('Texto y formato');
+            await dialog.getByText('Más opciones de formato').click();
+            await dialog.getByLabel('Dirección del degradado de fondo').selectOption('135');
+            await dialog.getByRole('button', { name: 'Aplicar fondo degradado' }).click();
+            const formatted = '[bggradient=#9370db,#00bfa5,135]world[/bggradient]';
+            assert.equal(await draft.inputValue(), formatted);
+            const background = dialog.locator('.fxp-preview span[style*="background-image"]');
+            assert.match(await background.evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient\(135deg/);
+            await page.evaluate(() => document.addEventListener('keydown', event => {
+                if (event.key.toLowerCase() === 'z') document.body.dataset.undoLeaked = 'true';
+            }));
+            await draft.press('Control+z');
+            assert.equal(await draft.inputValue(), 'world');
+            assert.equal(await composer.inputValue(), 'hello world');
+            await draft.press('Control+Shift+z');
+            assert.equal(await draft.inputValue(), formatted);
+            await draft.fill('edited');
+            await draft.press('Meta+z');
+            assert.equal(await draft.inputValue(), formatted);
+            await draft.press('Meta+Shift+z');
+            assert.equal(await draft.inputValue(), 'edited');
+            await dialog.getByRole('button', { name: 'Todo el campo' }).click();
+            assert.equal(await draft.inputValue(), 'hello world');
+            await draft.press('Control+z');
+            assert.equal(await draft.inputValue(), 'edited');
+            await dialog.getByRole('button', { name: 'Aplicar al campo' }).click();
+            assert.equal(await composer.inputValue(), 'hello edited');
+            assert.equal(await page.locator('body').getAttribute('data-undo-leaked'), null);
+            await page.evaluate(markup => {
+                const post = document.createElement('div');
+                post.className = 'post-text';
+                post.textContent = markup;
+                document.body.append(post);
+            }, formatted);
+            const rendered = page.locator('.post-text .fxp-rendered span[style*="background-image"]');
+            await rendered.waitFor();
+            assert.match(await rendered.evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient\(135deg/);
+        } finally { await page.close(); }
+    }
+});

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { imageReference, markedPhotoId, parseMarkup, photoId } from '../src/features/fxp/protocol.ts';
+import { backgroundGradient, imageReference, markedPhotoId, parseMarkup, photoId, removeFormatting, wrappers } from '../src/features/fxp/protocol.ts';
 import { safePhotoURL } from '../src/features/fxp/photos.ts';
 import { albumListURL, albumLocation, characterName } from '../src/features/attachments/album.ts';
 
@@ -76,5 +76,26 @@ test('BB colour alias and allowlisted HTML/XML syntax share safe typed formattin
         '<span style="color:red; background:url(https://evil.example)">X</span>',
         '<font color="red">X</font>', '<script>bad</script>', '<b>Mixed[/b]']) {
         assert.equal(parseMarkup(raw).changed, false, raw);
+    }
+});
+
+test('background gradients are validated and round-trip through both markup syntaxes', () => {
+    const value = '#112233,#445566,135';
+    for (const syntax of ['bb', 'xml'] as const) {
+        const [open, close] = wrappers('bggradient', value, syntax);
+        const markup = open + 'Kitty' + close;
+        assert.deepEqual(parseMarkup(markup, false).nodes, [
+            { kind: 'mark', mark: 'bggradient', value, children: [{ kind: 'text', text: 'Kitty' }] }
+        ]);
+        assert.equal(removeFormatting(markup), 'Kitty');
+    }
+    assert.equal(backgroundGradient('#112233,#445566'), 'linear-gradient(90deg,#112233,#445566)');
+    assert.equal(parseMarkup('<span style="background:linear-gradient(135deg, #112233, #445566)">Kitty</span>').changed, true);
+    for (const raw of ['[bggradient=#112233,#445566,999]X[/bggradient]',
+        '[bggradient=#112233,url(https://evil.example)]X[/bggradient]',
+        '[bggradient=#112233,#445566,90,90]X[/bggradient]',
+        '<span style="background-image:url(https://evil.example)">X</span>',
+        '<span style="background-image:linear-gradient(90deg,#112233,#445566);color:red">X</span>']) {
+        assert.equal(parseMarkup(raw).changed, false);
     }
 });

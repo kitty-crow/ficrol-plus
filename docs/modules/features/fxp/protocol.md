@@ -5,3 +5,5 @@ The pure parser in `protocol.ts` turns validated text tags into discriminated te
 ## Public API
 
 `IMAGE_FRAGMENT` and `ALBUM_NAME` define the shared reference conventions; `FONTS` lists supported families. `Mark`, `Syntax`, `FxpNode` and `ParsedMarkup` describe the parser contract. `photoId`, `imageReference` and `markedPhotoId` validate and construct image references. `parseMarkup` produces nodes; `wrappers` constructs paired tags and `removeFormatting` extracts unformatted content.
+
+`backgroundGradient` validates two hex colours and an optional angle from the eight fixed directions, producing a literal CSS linear gradient for the renderer and XML wrapper. Arbitrary CSS declarations and URL values remain invalid.

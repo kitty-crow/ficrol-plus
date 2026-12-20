@@ -1,8 +1,10 @@
 import { render2Frag } from '../../core/reactHelpers.tsx';
-import { FONTS, parseMarkup, removeFormatting, wrappers } from './protocol.ts';
+import { FONTS, GRADIENT_ANGLES, parseMarkup, removeFormatting, wrappers } from './protocol.ts';
 import type { Mark, Syntax } from './protocol.ts';
 import { nodeView } from './render.tsx';
 import { bindModal } from './theme.ts';
+import { DraftHistory } from './history.ts';
+import type { DraftSnapshot } from './history.ts';
 
 const PALETTE = ['#000000','#ffffff','#808080','#d32f2f','#f57c00','#fbc02d','#388e3c','#00bfa5','#1976d2','#673ab7','#9370db','#e91e63'] as const;
 const STYLE = `
@@ -14,8 +16,10 @@ const STYLE = `
 .fxp-editor details.fxp-advanced {border:1px solid var(--fxp-border);border-radius:var(--fxp-control-radius);padding:6px;margin:6px 0;}
 .fxp-editor details.fxp-advanced summary {cursor:pointer;font-weight:600;}
 .fxp-editor .fxp-editor-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:12px;margin-top:10px;}
-.fxp-editor .fxp-editor-grid > label {display:grid;grid-template-rows:auto 40px auto;gap:6px;align-items:stretch;margin:0;}
+.fxp-editor .fxp-editor-grid > label {display:grid;grid-template-rows:auto minmax(40px,1fr) auto;gap:6px;align-items:stretch;margin:0;}
 .fxp-editor .fxp-editor-grid .fxp-value {display:flex;gap:6px;align-items:stretch;min-width:0;}
+.fxp-editor .fxp-editor-grid .fxp-gradient-values {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+.fxp-editor .fxp-gradient-values select {grid-column:1/-1;}
 .fxp-editor .fxp-editor-grid input[type=color] {flex:1 1 0;width:100%;min-width:0;height:40px;}
 .fxp-editor .fxp-editor-grid select {width:100%;height:40px;}
 .fxp-editor .fxp-editor-grid button {width:100%;min-height:40px;margin:0;}
@@ -43,6 +47,7 @@ interface Modal {
     syntax: HTMLSelectElement;
     status: HTMLElement;
     release: () => void;
+    history: DraftHistory;
 }
 function setPaletteColour(modal: Modal, colour: string): void {
     const input = modal.dialog.querySelector<HTMLInputElement>('[name=colour]');
@@ -95,9 +100,13 @@ export class FormatEditor {
                         <button className="fxp-button" type="button" data-mark="color">Aplicar</button></label>
                     <label><span>Fondo</span><span className="fxp-value"><input type="color" name="highlight" aria-label="Color de fondo" defaultValue="#fff176"/></span>
                         <button className="fxp-button" type="button" data-mark="highlight">Aplicar</button></label>
-                    <label><span>Degradado</span><span className="fxp-value"><input type="color" name="gradient1" aria-label="Primer color" defaultValue="#9370db"/>
+                    <label><span>Degradado de texto</span><span className="fxp-value"><input type="color" name="gradient1" aria-label="Primer color" defaultValue="#9370db"/>
                         <input type="color" name="gradient2" aria-label="Segundo color" defaultValue="#00bfa5"/></span>
                         <button className="fxp-button" type="button" data-mark="gradient">Aplicar</button></label>
+                    <label><span>Fondo degradado</span><span className="fxp-value fxp-gradient-values"><input type="color" name="bggradient1" aria-label="Primer color de fondo" defaultValue="#9370db"/>
+                        <input type="color" name="bggradient2" aria-label="Segundo color de fondo" defaultValue="#00bfa5"/>
+                        <select name="bgdirection" aria-label="Dirección del degradado de fondo" defaultValue="90">{GRADIENT_ANGLES.map(angle => <option key={angle} value={angle}>{angle}°</option>)}</select></span>
+                        <button className="fxp-button" type="button" data-mark="bggradient" aria-label="Aplicar fondo degradado">Aplicar</button></label>
                     <label><span>Fuente</span><span className="fxp-value"><select name="font" aria-label="Fuente">{FONTS.map(font => <option key={font} value={font}>{font}</option>)}</select></span>
                         <button className="fxp-button" type="button" data-mark="font">Aplicar</button></label>
                     <label><span>Tamaño</span><span className="fxp-value"><select name="size" aria-label="Tamaño">{[10,12,14,16,18,20,24,28,32].map(size => <option key={size} value={size}>{size} px</option>)}</select></span>
@@ -119,11 +128,14 @@ export class FormatEditor {
         const status = fragment.querySelector<HTMLElement>('.fxp-status');
         if (!dialog || !draft || !preview || !syntax || !status) return;
         document.body.append(fragment);
-        this.modal = { dialog, draft, preview, syntax, status, release: bindModal(dialog, source.anchor) };
+        this.modal = { dialog, draft, preview, syntax, status, release: bindModal(dialog, source.anchor),
+            history: new DraftHistory({ text: draft.value, start: 0, end: draft.value.length, whole: false }) };
         dialog.addEventListener('cancel', event => { event.preventDefault(); this.close(); });
         dialog.addEventListener('close', () => { if (this.modal !== null && this.modal.dialog === dialog) this.close(); });
         dialog.addEventListener('click', event => this.click(event));
-        draft.addEventListener('input', () => this.update());
+        draft.addEventListener('beforeinput', event => this.beforeInput(event));
+        draft.addEventListener('input', () => this.changed());
+        window.addEventListener('keydown', this.keydown, true);
         syntax.addEventListener('change', () => { this.preferred = syntax.value === 'xml' ? 'xml' : 'bb'; });
         dialog.showModal();
         draft.focus({ preventScroll:true });
@@ -136,11 +148,53 @@ export class FormatEditor {
         const anchor = this.source ? this.source.anchor : null;
         this.modal = null;
         this.source = null;
+        window.removeEventListener('keydown', this.keydown, true);
         if (previous) previous.release();
         if (previous && previous.dialog.open) previous.dialog.close();
         if (previous) previous.dialog.remove();
         if (anchor && anchor.isConnected) anchor.focus({ preventScroll:true });
     }
+    private snapshot(draft: HTMLTextAreaElement): DraftSnapshot {
+        return { text: draft.value, start: draft.selectionStart, end: draft.selectionEnd, whole: this.scopeWhole };
+    }
+    private changed(): void {
+        const modal = this.modal;
+        if (!modal) return;
+        modal.history.record(this.snapshot(modal.draft));
+        this.update();
+    }
+    private restore(redo: boolean): void {
+        const modal = this.modal;
+        if (!modal) return;
+        const snapshot = this.snapshot(modal.draft);
+        const next = redo ? modal.history.redo(snapshot) : modal.history.undo(snapshot);
+        if (!next) return;
+        this.scopeWhole = next.whole;
+        modal.draft.value = next.text;
+        modal.draft.focus({ preventScroll:true });
+        modal.draft.setSelectionRange(next.start, next.end);
+        modal.status.textContent = next.whole ? 'Editando todo el campo.' : '';
+        this.update();
+    }
+    private beforeInput(event: InputEvent): void {
+        const modal = this.modal;
+        if (!modal) return;
+        if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') {
+            event.preventDefault();
+            event.stopPropagation();
+            this.restore(event.inputType === 'historyRedo');
+            return;
+        }
+        modal.history.capture(this.snapshot(modal.draft));
+    }
+    private readonly keydown = (event: KeyboardEvent): void => {
+        const modal = this.modal;
+        if (!modal || !modal.dialog.open || !(event.target instanceof Node) || !modal.dialog.contains(event.target) ||
+            event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        this.restore(event.shiftKey);
+    };
     private update(): void {
         const modal = this.modal;
         if (!modal) return;
@@ -157,19 +211,21 @@ export class FormatEditor {
             case 'color': return this.value('colour');
             case 'highlight': case 'font': case 'size': return this.value(mark);
             case 'gradient': return this.value('gradient1') + ',' + this.value('gradient2');
+            case 'bggradient': return [this.value('bggradient1'), this.value('bggradient2'), this.value('bgdirection')].join(',');
             default: return '';
         }
     }
     private edit(transform: (text: string) => string): void {
         if (!this.modal) return;
         const draft = this.modal.draft;
+        this.modal.history.capture(this.snapshot(draft));
         const all = draft.selectionStart === draft.selectionEnd;
         const start = all ? 0 : draft.selectionStart;
         const end = all ? draft.value.length : draft.selectionEnd;
         const value = transform(draft.value.slice(start, end));
         draft.setRangeText(value, start, end, 'select');
         draft.focus({ preventScroll:true });
-        this.update();
+        this.changed();
     }
     private click(event: MouseEvent): void {
         if (!event.isTrusted || !(event.target instanceof Element) || !this.modal) return;
@@ -183,7 +239,7 @@ export class FormatEditor {
             return;
         }
         const mark = button.getAttribute('data-mark');
-        if (mark && ['b','i','u','s','sup','sub','color','highlight','gradient','font','size','spoiler'].includes(mark)) {
+        if (mark && ['b','i','u','s','sup','sub','color','highlight','gradient','bggradient','font','size','spoiler'].includes(mark)) {
             const typed = mark as Mark;
             const [open, close] = wrappers(typed, this.markValue(typed), this.modal.syntax.value === 'xml' ? 'xml' : 'bb');
             this.edit(text => text.startsWith(open) && text.endsWith(close) ? text.slice(open.length, -close.length) : open + text + close);
@@ -194,11 +250,12 @@ export class FormatEditor {
             case 'clear': this.edit(removeFormatting); return;
             case 'whole':
                 if (!this.source) return;
+                this.modal.history.capture(this.snapshot(this.modal.draft));
                 this.scopeWhole = true;
                 this.modal.draft.value = this.source.whole;
                 this.modal.draft.focus({ preventScroll:true });
                 this.modal.draft.select();
-                this.update();
+                this.changed();
                 this.modal.status.textContent = 'Editando todo el campo.';
                 return;
             case 'apply':

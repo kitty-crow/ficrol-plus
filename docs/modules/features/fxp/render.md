@@ -5,3 +5,5 @@
 ## Public API
 
 `nodeView` converts a parsed node into a JSX element; `FxpRenderer` manages rendering and dynamic content observation.
+
+Background gradients paint the background of the marked text without changing its foreground colour. The safe CSS value comes from the protocol validator.

@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { render2Frag } from '../../core/reactHelpers.tsx';
-import { imageReference, markedPhotoId, parseMarkup } from './protocol.ts';
+import { backgroundGradient, imageReference, markedPhotoId, parseMarkup } from './protocol.ts';
 import type { FxpNode } from './protocol.ts';
 import { PhotoResolver } from './photos.ts';
 
@@ -27,6 +27,7 @@ export function nodeView(node: FxpNode, key: number): JSX.Element {
         case 'sup': return <sup key={key}>{children}</sup>;
         case 'sub': return <sub key={key}>{children}</sub>;
         case 'size': return <span key={key} style={{ fontSize: node.value + 'px' }}>{children}</span>;
+        case 'bggradient': return <span key={key} style={{ backgroundImage: backgroundGradient(node.value) ?? '' }}>{children}</span>;
         case 'highlight': return <span key={key} style={{ backgroundColor: node.value }}>{children}</span>;
         case 'color': return <span key={key} style={{ color: node.value }}>{children}</span>;
         case 'gradient': return <span key={key} className="fxp-gradient" style={{

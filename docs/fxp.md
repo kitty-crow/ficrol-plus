@@ -12,6 +12,7 @@ FXP is a bounded, shared markup protocol for enhancing ordinary FicRol text. It 
 | `[s]struck[/s]` | Strikethrough |
 | `[color=#9370db]Kitty[/color]` | Custom RGB text colour |
 | `[gradient=#9370db,#00bfa5]Kitty[/gradient]` | Two-colour gradient |
+| `[bggradient=#9370db,#00bfa5,135]Kitty[/bggradient]` | Two-colour background gradient (angle in 45° steps; defaults to 90°) |
 | `[font=serif]Kitty[/font]` | Allowlisted local font families |
 | `[size=24]Text[/size]` | Text size (10–32 px) |
 | `[highlight=#fff176]Text[/highlight]` | Background colour |
@@ -23,6 +24,8 @@ FXP is a bounded, shared markup protocol for enhancing ordinary FicRol text. It 
 The standard HTML/XML alternatives include `<b>text</b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<s>`, `<del>`, `<sup>`, `<sub>`, `<mark>`, `<font color="#9370db">` and allowlisted individual CSS properties in `<span style="color:#9370db">`. `colour` is an alias for `color` in FXP tags, XML tags, font attributes and supported colour styles. All tags are interpreted as data; arbitrary attributes, HTML elements, CSS and scripts are never injected.
 
 Focus an eligible editable text field to reveal **Formato Aa**, select text, open the editor, and apply graphical styles or edit markup in its draft. The modal includes a colour palette, custom colour/gradient/font/size controls, syntax selector, live preview, clear-format and whole-field options. It follows FicRol's computed native theme and the visual viewport, with persistent Apply/Cancel buttons. Login and sensitive fields are excluded.
+
+Background gradients also accept safe HTML/XML-style `<span style="background-image:linear-gradient(135deg,#9370db,#00bfa5)">`. Only two hex colours and an allowed angle are accepted. The editor provides two colour pickers, an angle selector and live preview. Ctrl+Z / Ctrl+Shift+Z (Cmd equivalents on macOS) undo or redo draft edits, formatting and whole-field selection within the active modal without affecting the original FicRol field. Each modal session has independent, bounded history.
 
 Formatting supports nesting; incomplete and invalid tags remain text. Names support formatting, not spoilers or images. The renderer constructs escaped nodes using allowlisted styles, local fonts and validated FicRol CDN image URLs. Clients without FXP see the original text and can follow the canonical image link normally.
 

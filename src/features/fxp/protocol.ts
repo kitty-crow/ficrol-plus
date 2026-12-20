@@ -5,7 +5,8 @@ export const ALBUM_NAME = 'FicRolPlus';
 const PHOTO_ID = /^[1-9][0-9]{0,14}$/;
 const HEX = /^#[0-9a-f]{6}$/i;
 export const FONTS = ['serif', 'sans-serif', 'monospace', 'cursive', 'system-ui', 'arial', 'tahoma', 'verdana', 'georgia', 'times new roman', 'courier new', 'trebuchet ms'] as const;
-export type Mark = 'b' | 'i' | 'u' | 's' | 'color' | 'gradient' | 'font' | 'size' | 'highlight' | 'sup' | 'sub' | 'spoiler';
+export const GRADIENT_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315] as const;
+export type Mark = 'b' | 'i' | 'u' | 's' | 'color' | 'gradient' | 'bggradient' | 'font' | 'size' | 'highlight' | 'sup' | 'sub' | 'spoiler';
 export type Syntax = 'bb' | 'xml';
 export type FxpNode =
     | { kind: 'text'; text: string }
@@ -50,6 +51,13 @@ function canonical(name: string): string {
         default: return name;
     }
 }
+/** Convert validated background gradient parameters to a safe CSS declaration value. */
+export function backgroundGradient(value: string): string | null {
+    const [first = '', second = '', angle = '90', ...extra] = value.split(',');
+    if (extra.length || !HEX.test(first) || !HEX.test(second) || !GRADIENT_ANGLES.some(direction => String(direction) === angle)) return null;
+    return 'linear-gradient(' + angle + 'deg,' + first + ',' + second + ')';
+}
+
 function markValue(name: string, value: string, allowMedia: boolean): Mark | null {
     switch (name) {
         case 'b': case 'i': case 'u': case 's': case 'sup': case 'sub':
@@ -59,6 +67,7 @@ function markValue(name: string, value: string, allowMedia: boolean): Mark | nul
             const colours = value.split(',');
             return colours.length === 2 && colours.every(colour => HEX.test(colour)) ? name : null;
         }
+        case 'bggradient': return backgroundGradient(value) !== null ? name : null;
         case 'font': return FONTS.some(font => font === value) ? name : null;
         case 'size': return /^(1[0-9]|2[0-9]|3[0-2])$/.test(value) ? name : null;
         case 'spoiler': return allowMedia && value === '' ? name : null;
@@ -82,6 +91,13 @@ function inlineStyle(value: string, allowMedia: boolean): { mark: Mark | null; v
     switch (property) {
         case 'color': case 'colour': kind = 'color'; break;
         case 'background-color': kind = 'highlight'; break;
+        case 'background': case 'background-image': {
+            const gradient = /^linear-gradient\(\s*(\d+)deg\s*,\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)$/i.exec(val);
+            if (!gradient) break;
+            kind = 'bggradient';
+            val = [gradient[2], gradient[3], gradient[1]].join(',');
+            break;
+        }
         case 'font-family': kind = 'font'; break;
         case 'font-size': kind = 'size'; val = val.replace(/px$/, ''); break;
         case 'font-weight': if (val === 'bold') { kind = 'b'; val = ''; } break;
@@ -127,7 +143,7 @@ function tag(raw: string, allowMedia: boolean): Tag | null {
     const closing = (xml[1] ?? '') === '/';
     const rest = xml[3] ?? '';
     // Standard HTML inline tags are interpreted as data, never passed to innerHTML.
-    const recognised = ['b','strong','i','em','u','s','strike','del','sup','sub','font','span','color','colour','gradient','size','highlight','mark','spoiler'];
+    const recognised = ['b','strong','i','em','u','s','strike','del','sup','sub','font','span','color','colour','gradient','bggradient','size','highlight','mark','spoiler'];
     if (!recognised.includes(name)) return null;
     const parsed = xmlMark(name, rest, allowMedia);
     return { name: canonical(name), closing, syntax: 'xml',
@@ -187,6 +203,7 @@ export function wrappers(mark: Mark, value: string, syntax: Syntax): [string, st
     if (mark === 'color') return ['<font color="' + value + '">', '</font>'];
     if (mark === 'font') return ['<font face="' + value + '">', '</font>'];
     if (mark === 'size') return ['<span style="font-size:' + value + 'px">', '</span>'];
+    if (mark === 'bggradient') return ['<span style="background-image:' + backgroundGradient(value) + '">', '</span>'];
     if (mark === 'highlight') return ['<span style="background-color:' + value + '">', '</span>'];
     return ['<' + mark + (value ? ' value="' + value + '"' : '') + '>', '</' + mark + '>'];
 }
