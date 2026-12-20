@@ -105,8 +105,12 @@ test('chat details, compact footer and advertisement visibility', async () => {
         assert.ok(await brand.evaluate((image: HTMLImageElement) => image.naturalWidth > 0));
         await page.getByLabel('Mostrar aviso de cifrado').uncheck();
         await page.locator('.js_chat-privacy-banner').waitFor({ state: 'hidden' });
-        await page.getByLabel('Menú de información compacto').uncheck();
+        assert.equal(await page.getByLabel('Menú de información compacto').count(), 0);
+        assert.equal(await page.locator('#ficrol-footer-panel .row.footer').count(), 1);
+        await page.setViewportSize({ width: 1280, height: 757 });
         await page.waitForFunction(() => document.querySelector('.main-wrapper > .row.footer') !== null);
+        await page.setViewportSize({ width: 393, height: 757 });
+        await page.waitForFunction(() => document.querySelector('#ficrol-footer-panel .row.footer') !== null);
         assert.equal(await page.locator('#ad-fixture').isVisible(), true);
         await page.keyboard.press('Escape');
         await page.locator('.navbar-wrapper').evaluate(el => el.remove());

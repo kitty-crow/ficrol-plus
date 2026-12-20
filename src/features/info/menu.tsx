@@ -77,7 +77,7 @@ export class InfoMenu {
         this.preferences = preferences;
         // Synchronise a second tab without discarding the focused checkbox.
         for (const input of this.settings.querySelectorAll('input')) {
-            if (input.name === 'autoScroll' || input.name === 'showEncryptionNotice' || input.name === 'compactFooter') {
+            if (input.name === 'autoScroll' || input.name === 'showEncryptionNotice') {
                 input.checked = preferences[input.name];
             }
         }
@@ -201,7 +201,8 @@ export class InfoMenu {
         const nativeBrand = logo ? logo.querySelector<HTMLImageElement>('img:not(.ficrol-plus-header-brand)') : null;
         const height = nativeBrand ? nativeBrand.getBoundingClientRect().height : 0;
         if (height > 0) this.brand.style.setProperty('--ficrol-brand-height', Math.max(48, Math.ceil(height * 1.3)) + 'px');
-        const moved = this.links.reconcile(this.preferences.compactFooter);
+        const compact = this.platform.openNativeSettings ? this.preferences.compactFooter : matchMedia('(max-width: 767px)').matches;
+        const moved = this.links.reconcile(compact);
         const next = Array.from(document.querySelectorAll<HTMLElement>('.navbar-wrapper > ul')).find(visible) ?? null;
         if (next !== this.nav || (next && (this.item.parentNode !== next || next.firstElementChild !== this.item)) ||
             (!next && this.button.parentNode !== document.body)) this.relocate(next);

@@ -19,13 +19,12 @@ export function renderSettings(platform: Platform, preferences: Preferences, cha
                 <legend>Ajustes de FicRol Plus!</legend>
                 <label><input type="checkbox" name="autoScroll" defaultChecked={preferences.autoScroll} /> Desplazamiento automático</label>
                 <label><input type="checkbox" name="showEncryptionNotice" defaultChecked={preferences.showEncryptionNotice} /> Mostrar aviso de cifrado</label>
-                <label><input type="checkbox" name="compactFooter" defaultChecked={preferences.compactFooter} /> Menú de información compacto</label>
             </fieldset>
         </div>
     );
     for (const input of fragment.querySelectorAll('input')) {
         input.addEventListener('change', () => {
-            if (input.name === 'autoScroll' || input.name === 'showEncryptionNotice' || input.name === 'compactFooter') {
+            if (input.name === 'autoScroll' || input.name === 'showEncryptionNotice') {
                 change({ ...platform.getPreferences(), [input.name]: input.checked });
             }
         });

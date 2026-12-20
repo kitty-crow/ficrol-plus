@@ -23,7 +23,7 @@ npm run build
 
 - Independent history and composer layout, including keyboard resizing, incoming and outgoing message following and preserving position when loading older history.
 - Collapsible conversation details and adjustable auto-scroll and encryption-notice visibility. Hiding the notice affects presentation only.
-- Site-themed information menu that can optionally relocate footers. The desktop browser default retains the original footer; compact mobile layouts use the compact menu.
+- Site-themed information menu that automatically relocates footers in compact browser layouts and retains the original footer on desktop. Native applications can still control footer relocation through their own preferences.
 - Login-field autocomplete hints use the browser's own password manager. No credentials are read or stored by the extension.
 - Fox markup styles nicknames, titles and content, with a responsive graphical editor for editable text fields, colour palettes, custom gradients, fonts, size, highlights and safe HTML/XML or FXP syntax. The editor follows the site's active theme.
 - Inline public image attachments use the character's FicRolPlus album and a versioned normal image link, never binary text or third-party hosting. The wizard marks new uploads hidden from the profile where the native controls can be confirmed. See [FXP](docs/fxp.md) for syntax and the live-verification boundary.
