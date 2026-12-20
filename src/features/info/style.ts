@@ -36,15 +36,33 @@ export const INFO_STYLE = `
                 .navbar-wrapper > ul.ficrol-footer-nav > li {
                     float:none !important; width:auto !important; min-width:0 !important;
                     max-width:none !important; margin:0 !important; padding:0 !important;
+                    height:44px !important; min-height:0 !important; align-self:center !important;
+                    position:relative !important; top:auto !important; bottom:auto !important;
                 }
                 .navbar-wrapper > ul.ficrol-footer-nav > li > a,
                 .navbar-wrapper > ul.ficrol-footer-nav > .ficrol-footer-nav-item > button {
                     display:flex !important; align-items:center !important; justify-content:center !important;
                     box-sizing:border-box !important; width:100% !important; min-width:0 !important;
-                    height:44px !important; padding:0 !important; margin:0 !important;
+                    height:44px !important; min-height:44px !important; max-height:44px !important;
+                    padding:0 !important; margin:0 !important; line-height:normal !important;
+                    position:relative !important; top:auto !important; bottom:auto !important;
+                    transform:none !important;
+                }
+                .navbar-wrapper > ul.ficrol-footer-nav > li > a > .svg-container,
+                .navbar-wrapper > ul.ficrol-footer-nav > li > a.user-menu > img {
+                    position:static !important; transform:none !important; margin:0 !important;
+                    align-self:center !important; vertical-align:middle !important;
+                }
+                .navbar-wrapper > ul.ficrol-footer-nav > li > a > .svg-container {
+                    display:flex !important; align-items:center !important; justify-content:center !important;
+                    flex:0 0 20px !important; height:20px !important; width:20px !important;
+                }
+                .navbar-wrapper > ul.ficrol-footer-nav > li > a > .svg-container > img {
+                    display:block !important; position:static !important; transform:none !important;
+                    margin:0 !important; width:20px !important; height:20px !important;
                 }
                 .navbar-wrapper > ul.ficrol-footer-nav > li > a.user-menu > img {
-                    flex:0 1 auto; max-width:100%; object-fit:contain;
+                    flex:0 1 auto; width:30px !important; height:30px !important; max-width:100%; object-fit:cover;
                 }
                 .navbar-wrapper > ul.ficrol-footer-nav > li > a.user-menu::after { flex-shrink:0; }
                 .ficrol-footer-nav-item > button, #ficrol-footer-fallback {
