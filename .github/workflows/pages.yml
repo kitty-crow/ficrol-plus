@@ -48,10 +48,20 @@ jobs:
       - run: npm ci
       - run: npm run site:check
       - run: npm run site:build
-      - uses: actions/upload-pages-artifact@v4
+      - name: Package Pages site using Windows tar
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'artifact.tar'
+          $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+          & $tar -cf $archive -C site .
+          if ($LASTEXITCODE -ne 0) { throw 'Pages archive creation failed.' }
+      - uses: actions/upload-artifact@v4
         with:
-          path: site
-          include-hidden-files: true
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
 
   deploy:
     name: Publish GitHub Pages
