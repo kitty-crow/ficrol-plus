@@ -13,8 +13,12 @@ const STYLE = `
 .fxp-editor .fxp-status:empty {display:none;}
 .fxp-editor details.fxp-advanced {border:1px solid var(--fxp-border);border-radius:var(--fxp-control-radius);padding:6px;margin:6px 0;}
 .fxp-editor details.fxp-advanced summary {cursor:pointer;font-weight:600;}
-.fxp-editor .fxp-editor-grid {margin-top:7px;}
-.fxp-editor .fxp-editor-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px;}
+.fxp-editor .fxp-editor-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:12px;margin-top:10px;}
+.fxp-editor .fxp-editor-grid > label {display:grid;grid-template-rows:auto 40px auto;gap:6px;align-items:stretch;margin:0;}
+.fxp-editor .fxp-editor-grid .fxp-value {display:flex;gap:6px;align-items:stretch;min-width:0;}
+.fxp-editor .fxp-editor-grid input[type=color] {flex:1 1 0;width:100%;min-width:0;height:40px;}
+.fxp-editor .fxp-editor-grid select {width:100%;height:40px;}
+.fxp-editor .fxp-editor-grid button {width:100%;min-height:40px;margin:0;}
 .fxp-editor label {display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.9em;}
 .fxp-editor .fxp-field {display:grid;gap:4px;margin:9px 0;}
 .fxp-editor .fxp-draft {width:100%; min-height:58px;max-height:30vh;resize:vertical;white-space:pre-wrap;}
@@ -87,16 +91,16 @@ export class FormatEditor {
                 </div>
                 <details className="fxp-advanced"><summary>Más opciones de formato</summary>
                 <div className="fxp-editor-grid">
-                    <label>Color <input type="color" name="colour" aria-label="Color de texto" defaultValue="#9370db"/>
+                    <label><span>Color</span><span className="fxp-value"><input type="color" name="colour" aria-label="Color de texto" defaultValue="#9370db"/></span>
                         <button className="fxp-button" type="button" data-mark="color">Aplicar</button></label>
-                    <label>Fondo <input type="color" name="highlight" aria-label="Color de fondo" defaultValue="#fff176"/>
+                    <label><span>Fondo</span><span className="fxp-value"><input type="color" name="highlight" aria-label="Color de fondo" defaultValue="#fff176"/></span>
                         <button className="fxp-button" type="button" data-mark="highlight">Aplicar</button></label>
-                    <label>Degradado <input type="color" name="gradient1" aria-label="Primer color" defaultValue="#9370db"/>
-                        <input type="color" name="gradient2" aria-label="Segundo color" defaultValue="#00bfa5"/>
+                    <label><span>Degradado</span><span className="fxp-value"><input type="color" name="gradient1" aria-label="Primer color" defaultValue="#9370db"/>
+                        <input type="color" name="gradient2" aria-label="Segundo color" defaultValue="#00bfa5"/></span>
                         <button className="fxp-button" type="button" data-mark="gradient">Aplicar</button></label>
-                    <label>Fuente <select name="font" aria-label="Fuente">{FONTS.map(font => <option key={font} value={font}>{font}</option>)}</select>
+                    <label><span>Fuente</span><span className="fxp-value"><select name="font" aria-label="Fuente">{FONTS.map(font => <option key={font} value={font}>{font}</option>)}</select></span>
                         <button className="fxp-button" type="button" data-mark="font">Aplicar</button></label>
-                    <label>Tamaño <select name="size" aria-label="Tamaño">{[10,12,14,16,18,20,24,28,32].map(size => <option key={size} value={size}>{size} px</option>)}</select>
+                    <label><span>Tamaño</span><span className="fxp-value"><select name="size" aria-label="Tamaño">{[10,12,14,16,18,20,24,28,32].map(size => <option key={size} value={size}>{size} px</option>)}</select></span>
                         <button className="fxp-button" type="button" data-mark="size">Aplicar</button></label>
                 </div>
                 </details>

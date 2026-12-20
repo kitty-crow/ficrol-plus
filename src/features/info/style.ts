@@ -1,5 +1,14 @@
 export const INFO_STYLE = `
-                .ficrol-footer-nav-item { display:flex !important; align-items:center; justify-content:center; min-width:0; }
+                .logo-wrapper > a.logo > .ficrol-plus-header-brand {
+                    display:inline-block !important; width:24px !important; height:24px !important;
+                    object-fit:contain; vertical-align:middle; margin:0 6px 0 0; flex:0 0 24px;
+                }
+                .navbar-wrapper > ul.ficrol-footer-nav > .ficrol-footer-nav-item {
+                    display:inline-block !important; vertical-align:middle !important; min-width:0;
+                }
+                .navbar-wrapper > ul.ficrol-footer-nav > .ficrol-footer-nav-item > button {
+                    display:inline-flex !important; vertical-align:middle !important; margin:0 auto;
+                }
                 .ficrol-footer-nav-item > button, #ficrol-footer-fallback {
                     display:flex; align-items:center; justify-content:center; width:44px; height:44px;
                     max-width:100%; padding:0; border:0; border-radius:12px;
@@ -7,7 +16,7 @@ export const INFO_STYLE = `
                 }
                 /* Independent of the site's SVG rules and fragment references. */
                 .ficrol-footer-nav-item > button, #ficrol-footer-fallback {
-                    display:flex !important; visibility:visible !important; opacity:1 !important;
+                    visibility:visible !important; opacity:1 !important;
                 }
                 .ficrol-info-icon {
                     display:block !important; position:relative !important; box-sizing:border-box !important;
