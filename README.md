@@ -26,7 +26,7 @@ npm run build
 - Site-themed information menu that automatically relocates footers in compact browser layouts and retains the original footer on desktop. Native applications can still control footer relocation through their own preferences.
 - Login-field autocomplete hints use the browser's own password manager. No credentials are read or stored by the extension.
 - Fox markup styles character nicknames and chat messages, with a responsive graphical editor, colour palettes, custom text and background gradients, fonts, size, highlights and compact FXN syntax for character names and safe FXP, FXN or HTML/XML syntax in chat. The editor follows the site's active theme and provides modal-scoped undo and redo.
-- Inline scene attachments use the active character's private FicRolPlus album and a versioned direct FicRol CDN link. Choose an image and upload; the wizard uses a native Solo yo publication, verifies album privacy and profile hiding, and checks that the new image is anonymously accessible before inserting the link. Anyone with that link can see the image. See [FXP](docs/fxp.md) for syntax and the live-verification boundary.
+- Inline scene attachments use the active character's private FicRolPlus album and a versioned direct FicRol CDN link. Choose an image and upload; the wizard uses a native Solo yo publication, verifies album privacy and matches the new image to the native upload preview before inserting its exact CDN URL. Anyone with that link can see the image. See [FXP](docs/fxp.md) for syntax and the live-verification boundary.
 - Browser preferences are local to the FicRol origin; the native adapter delegates preferences to the embedding app.
 
 ## Verification

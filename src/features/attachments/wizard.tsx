@@ -5,7 +5,7 @@ import { bindModal } from '../fxp/theme.ts';
 import { PhotoResolver } from '../fxp/photos.ts';
 import { albumLink, ambiguousAlbum, albumListURL, albumLocation, activeCharacter, privateAlbum, uploadedPhotoURL,
     nativePublisher, selectOwnerOnly, ownerOnly, targetAlbum, albumSelected, nativePreview, attachmentItems,
-    isRasterFile, markUploadHidden, profileHideControl, photoIds, sameCharacter } from './album.ts';
+    isRasterFile, photoIds, sameCharacter } from './album.ts';
 import type { AlbumLocation, NativePublisher } from './album.ts';
 
 const STYLE = `
@@ -45,19 +45,7 @@ function controls(fragment: DocumentFragment): Controls {
     return { dialog, frame, status, file, existing, upload };
 }
 
-async function publiclyAvailable(url: string): Promise<boolean> {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 10000);
-    try {
-        const response = await fetch(url, { credentials:'omit', redirect:'error', referrerPolicy:'no-referrer', signal:controller.signal });
-        const valid = response.ok && /^image\/(?:png|jpeg|gif|webp|avif)(?:;|$)/i.test(response.headers.get('content-type') ?? '');
-        if (response.body) await response.body.cancel();
-        return valid;
-    } catch { return false; }
-    finally { window.clearTimeout(timer); }
-}
-
-type Phase = 'idle' | 'listing' | 'check-album' | 'publisher' | 'uploaded' | 'published' | 'result-list' | 'result-album' | 'photo' | 'stopped';
+type Phase = 'idle' | 'listing' | 'check-album' | 'publisher' | 'uploaded' | 'published' | 'result-list' | 'result-album' | 'stopped';
 
 export class AttachmentWizard {
     private readonly style = document.createElement('style');
@@ -71,13 +59,7 @@ export class AttachmentWizard {
     private expectedURL = '';
     private before: Set<string> | null = null;
     private finishing = false;
-    private candidateAttempt = '';
-    private candidateURL = '';
     private timeout = 0;
-    private preHidden = false;
-    private hideClicked = false;
-    private hideMenuOpened = false;
-    private hidePageOpened = false;
     private insert: ((reference: string) => boolean) | null = null;
 
     constructor() {
@@ -91,11 +73,11 @@ export class AttachmentWizard {
         const fragment = render2Frag(
             <dialog className="fxp-modal fxp-dialog" aria-label="Adjuntar una escena con FicRol Plus">
                 <h2>Adjuntar escena</h2>
-                <p>La escena se guardará en tu álbum privado {ALBUM_NAME} con audiencia Solo yo y se ocultará del perfil. Cualquier persona con el enlace directo podrá ver la imagen.</p>
+                <p>La escena se guardará en tu álbum privado {ALBUM_NAME} con audiencia Solo yo. Cualquier persona con el enlace directo podrá ver la imagen.</p>
                 <label>Imagen<input name="photo" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" /></label>
                 <button className="btn btn-primary" type="button" data-action="upload" disabled>Subir imagen</button>
                 <details><summary>Usar una escena existente</summary>
-                    <label>Enlace o ID de FicRol<input name="existing" placeholder={SITE_ORIGIN + '/image/123'} /></label>
+                    <label>Enlace de imagen o ID de FicRol<input name="existing" placeholder={SITE_ORIGIN + '/image/123'} /></label>
                     <button className="btn btn-primary" type="button" data-action="existing">Insertar enlace</button>
                 </details>
                 <iframe title="Álbum de FicRol" sandbox="allow-same-origin allow-scripts allow-forms" tabIndex={-1} aria-hidden="true" />
@@ -134,10 +116,7 @@ export class AttachmentWizard {
         this.character = '';
         this.album = null;
         this.before = null;
-        this.candidateAttempt = '';
-        this.candidateURL = '';
         window.clearTimeout(this.timeout);
-        this.preHidden = this.hideClicked = this.hideMenuOpened = this.hidePageOpened = false;
         this.phase = 'idle';
         this.expectedURL = '';
         this.finishing = false;
@@ -158,11 +137,18 @@ export class AttachmentWizard {
 
     private insertExisting(): void {
         if (!this.active || this.character || this.finishing) return;
-        const id = photoId(this.active.existing.value.trim());
-        if (this.candidateAttempt && id === this.candidateAttempt) { this.status('Confirma primero que la escena nueva está oculta del perfil en el panel.'); return; }
-        if (!id) { this.status('Introduce un enlace válido de FicRol o un ID de escena.'); return; }
+        const value = this.active.existing.value.trim();
+        const direct = directImageReference(markedDirectImage(value) ?? value);
+        if (direct) { this.finishReference(direct); return; }
+        const id = photoId(value);
+        if (!id) { this.status('Introduce un enlace de imagen válido de FicRol o un ID de escena.'); return; }
         this.resolver = new PhotoResolver();
-        this.finishPhoto(id);
+        const active = this.active;
+        this.finishPublicPhoto(id).catch(() => {
+            if (this.active !== active) return;
+            this.finishing = false;
+            this.status('No se pudo comprobar la escena pública.');
+        });
     }
 
     private find(): void {
@@ -227,11 +213,6 @@ export class AttachmentWizard {
             case 'listing': case 'result-list': this.inspectListing(doc); return;
             case 'check-album': case 'result-album': this.inspectAlbum(doc); return;
             case 'publisher': case 'uploaded': case 'published': this.inspectPublisher(doc); return;
-            case 'photo': {
-                const location = albumLocation(doc.URL);
-                if (this.candidateAttempt && (photoId(doc.URL) === this.candidateAttempt || (location && this.album && location.id === this.album.id))) this.inspectHidden(doc,this.candidateAttempt);
-                return;
-            }
             default: return;
         }
     }
@@ -275,10 +256,11 @@ export class AttachmentWizard {
         const newPhotos = Array.from(photoIds(doc)).filter(id => !before.has(id) && uploadedPhotoURL(doc,id) === this.expectedURL);
         const id = newPhotos.length === 1 ? newPhotos[0] ?? null : null;
         if (!id) { this.stop('No se pudo identificar de forma inequívoca la escena recién subida.'); return; }
-        this.candidateAttempt = id;
-        this.candidateURL = uploadedPhotoURL(doc,id) ?? '';
-        this.phase = 'photo';
-        this.inspectHidden(doc,id);
+        // The native album and upload preview must identify the same exact CDN resource.
+        // Solo yo is the intended privacy boundary; do not touch unrelated photo controls.
+        const reference = directImageReference(uploadedPhotoURL(doc,id) ?? '');
+        if (!reference) { this.stop('No se encontró el enlace directo de la escena.'); return; }
+        this.finishReference(reference);
     }
 
     private inspectPublisher(doc: Document): void {
@@ -315,9 +297,6 @@ export class AttachmentWizard {
         if (!selectOwnerOnly(publisher) || !targetAlbum(publisher,id) || !ownerOnly(publisher)) {
             this.stop('No se pudo confirmar Solo yo y el álbum seleccionado.'); return;
         }
-        const hidden = markUploadHidden(publisher.fileInput);
-        if (hidden === 'failed') { this.stop('No se pudo seleccionar Ocultar del perfil.'); return; }
-        this.preHidden = hidden === 'marked';
         this.phase = 'uploaded';
         this.status('Subiendo la imagen mediante el compositor de FicRol…');
         try {
@@ -329,65 +308,31 @@ export class AttachmentWizard {
         } catch { this.stop('FicRol no aceptó el archivo seleccionado.'); }
     }
 
-    private inspectHidden(doc: Document, id: string): void {
-        const current = this.active;
-        if (!current || this.finishing) return;
-        const control = profileHideControl(doc, id);
-        if (control.kind === 'hidden') { this.finishPhoto(id); return; }
-        if (control.kind === 'menu' && !this.hideMenuOpened) {
-            this.hideMenuOpened = true;
-            control.element.click();
-            this.status('Abriendo las opciones de la escena recién subida…');
-            return;
-        }
-        if (control.kind === 'action' && !this.hideClicked) {
-            this.hideClicked = true;
-            control.element.click();
-            this.status('Ocultando del perfil la escena recién subida…');
-            // Native controls may change synchronously; observe the inverse action too.
-            queueMicrotask(() => { if (this.active === current && current.frame.contentDocument === doc) this.inspectHidden(doc, id); });
-            return;
-        }
-        if (control.kind === 'missing' && !this.hidePageOpened && photoId(doc.URL) !== id) {
-            this.hidePageOpened = true;
-            this.hideMenuOpened = false;
-            current.frame.src = SITE_ORIGIN + '/image/' + id;
-            this.status('Comprobando las opciones de visibilidad de la nueva escena…');
-            return;
-        }
-        if (control.kind === 'missing' && this.preHidden && !this.hideClicked) { this.finishPhoto(id); return; }
-        this.stop('No se ha podido confirmar «Ocultar del perfil». Revisa la escena en FicRol.');
-    }
-
-    private finishPhoto(id: string): void {
-        this.complete(id).catch(() => {
-            this.finishing = false;
-            this.stop('No se pudo completar la comprobación de la escena.');
-            console.warn('FicRol Plus photo completion failed');
-        });
-    }
-
-    private async complete(id: string): Promise<void> {
-        if (this.finishing || !this.active) return;
+    private async finishPublicPhoto(id: string): Promise<void> {
         const active = this.active;
+        if (this.finishing || !active) return;
         this.finishing = true;
-        this.status('Comprobando que la escena es accesible públicamente…');
-        const fresh = id === this.candidateAttempt && !!this.character;
-        const direct = fresh ? directImageReference(this.candidateURL) : null;
-        const url = fresh ? (direct ? markedDirectImage(direct) : null) : await this.resolver.resolve(id);
-        const available = url && (fresh ? await publiclyAvailable(url) : true);
+        this.status('Comprobando la escena pública de FicRol…');
+        const url = await this.resolver.resolve(id);
         if (this.active !== active || this.phase === 'stopped') return;
-        if (fresh && !sameCharacter(activeCharacter(document) ?? '',this.character)) { this.stop('El personaje activo cambió.'); return; }
-        if (!available) {
-            this.stop('No se pudo confirmar el acceso público sin credenciales a la imagen. No se insertará el enlace.');
-            return;
+        this.finishing = false;
+        if (!url) { this.status('No se pudo comprobar la escena pública. Introduce el enlace directo de la imagen.'); return; }
+        this.finishReference(imageReference(id));
+    }
+
+    private finishReference(reference: string): void {
+        const active = this.active;
+        if (this.finishing || !active || this.phase === 'stopped') return;
+        if (this.character && !sameCharacter(activeCharacter(document) ?? '',this.character)) {
+            this.stop('El personaje activo cambió.'); return;
         }
-        const reference = direct ?? imageReference(id);
+        this.finishing = true;
+        if (this.observer) this.observer.disconnect();
         window.clearTimeout(this.timeout);
         if (this.insert && this.insert(reference)) { this.close(); return; }
         const details = active.dialog.querySelector('details');
         if (details) details.setAttribute('open','');
         active.existing.value = reference;
-        this.status('La escena está disponible. Copia el enlace; el editor ya no está disponible o ha alcanzado su límite.');
+        this.status('Enlace de imagen listo. Cópialo; el editor ya no está disponible o ha alcanzado su límite.');
     }
 }

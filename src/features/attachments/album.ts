@@ -105,11 +105,6 @@ export function isRasterFile(file: File): boolean {
     return file.size > 0 && /^(image\/png|image\/jpeg|image\/gif|image\/webp|image\/avif)$/i.test(file.type);
 }
 
-function label(control: Element): string {
-    return (control.getAttribute('aria-label') || control.getAttribute('title') || control.textContent || '')
-        .trim().replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '').replace(/\s+/g, ' ');
-}
-
 export interface NativePublisher {
     root: HTMLElement;
     albumTab: HTMLElement;
@@ -190,64 +185,4 @@ export function nativePreview(publisher: NativePublisher): string | null {
     if (direct) return direct;
     if (!/^(?:uploads\/)?photos\/[A-Za-z0-9/_-]+\.(?:png|jpe?g|gif|webp|avif)$/i.test(path)) return null;
     return safePhotoURL(CDN_ORIGIN + '/uploads/' + path.replace(/^uploads\//,''));
-}
-
-const HIDE = /^(ocultar del perfil|hide from profile)$/i;
-const SHOW = /^(mostrar (?:en el|en) perfil|mostrar en mi perfil|show (?:on|in) profile)$/i;
-
-function checkboxLabel(input: HTMLInputElement): string {
-    return (Array.from(input.labels ?? []).map(item => item.textContent.trim()).join(' ') || input.getAttribute('aria-label') || '')
-        .trim().replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '');
-}
-
-/** Only an explicitly labelled option in the actual file's native upload form qualifies. */
-export function markUploadHidden(input: HTMLInputElement): 'marked' | 'missing' | 'failed' {
-    const form = input.form;
-    if (!form) return 'missing';
-    const options = Array.from(form.querySelectorAll<HTMLInputElement>('input[type=checkbox]'))
-        .filter(option => HIDE.test(checkboxLabel(option)));
-    if (!options.length) return 'missing';
-    const option = options.length === 1 ? options[0] ?? null : null;
-    if (!option || option.disabled) return 'failed';
-    if (!option.checked) option.click();
-    return option.checked ? 'marked' : 'failed';
-}
-
-export type HideControl = { kind:'hidden' } | { kind:'action' | 'menu'; element: HTMLElement } | { kind:'missing' };
-function photoScope(doc: Document, id: string): ParentNode | null {
-    const detail = photoId(doc.URL) === id;
-    const link = Array.from(doc.querySelectorAll<HTMLAnchorElement>('a.js_lightbox[data-id][href]'))
-        .find(item => photoId(item.href) === id && item.getAttribute('data-id') === id) ?? null;
-    if (!link) return null;
-    for (let node = link.parentElement; node && node !== doc.body; node = node.parentElement) {
-        const ids = Array.from(node.querySelectorAll<HTMLAnchorElement>('a.js_lightbox[data-id][href]')).map(item => photoId(item.href));
-        if (ids.some(value => value !== id)) return null;
-        if (node.matches('.card,.post,.photo,.image,.photo-item,.album-photo') || node.querySelector('.dropdown,[role=menu]')) return node;
-    }
-    return detail && Array.from(photoIds(doc)).every(value => value === id) ? doc : null;
-}
-function safeAction(element: HTMLElement): boolean {
-    if (element.getAttribute('aria-disabled') === 'true' || element.hasAttribute('disabled') ||
-        (element.getAttribute('target') ?? '').startsWith('_')) return false;
-    const href = element.getAttribute('href');
-    if (!href || href === '#') return true;
-    return URL.canParse(href, SITE_ORIGIN) && new URL(href, SITE_ORIGIN).origin === SITE_ORIGIN;
-}
-/** Locate the new photo's exact native action, never a global profile setting. */
-export function profileHideControl(doc: Document, id: string): HideControl {
-    const scope = photoScope(doc, id);
-    if (!scope) return { kind:'missing' };
-    const controls = Array.from(scope.querySelectorAll<HTMLElement>('button,a[href],[role=menuitem],.dropdown-item'))
-        .filter(item => safeAction(item));
-    const matches = (item: HTMLElement, pattern: RegExp): boolean => pattern.test(label(item)) ||
-        pattern.test(item.textContent.trim().replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '').replace(/\s+/g,' '));
-    const show = controls.filter(item => matches(item, SHOW));
-    const hide = controls.filter(item => matches(item, HIDE));
-    if (show.length === 1 && !hide.length) return { kind:'hidden' };
-    const action = hide.length === 1 && !show.length ? hide[0] ?? null : null;
-    if (!action) return { kind:'missing' };
-    if (action.getClientRects().length > 0) return { kind:'action', element:action };
-    const menu = action.closest('.dropdown,.btn-group,[role=menu]');
-    const toggle = menu ? menu.querySelector<HTMLElement>('.dropdown-toggle,[aria-haspopup=menu],[data-toggle=dropdown],[data-bs-toggle=dropdown]') : null;
-    return toggle && safeAction(toggle) && toggle.getClientRects().length > 0 ? { kind:'menu', element:toggle } : { kind:'missing' };
 }

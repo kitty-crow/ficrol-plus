@@ -27,7 +27,7 @@ const albumLink = '<a href="/Kitty/album/7">FicRolPlus</a>';
 const album = '<h2>FicRolPlus</h2><i title="Compartido con: Solo yo"></i>' +
     '<a class="js_lightbox" data-id="41" href="/image/41" data-image="' + photo + '">Old photo</a>';
 const newPhoto = '<div class="card"><a class="js_lightbox" data-id="42" href="/image/42" data-image="' + uploaded + '">New photo</a>' +
-    `<button onclick="this.textContent='Mostrar en el perfil';window.parent.document.body.dataset.hiddenPhoto='42'">Ocultar del perfil</button></div>`;
+    `<button onclick="this.textContent='Mostrar en el perfil';window.parent.document.body.dataset.photoControlClicked='42'">Ocultar del perfil</button></div>`;
 function nativeHome(config: FixtureConfig): string {
     return '<div class="publisher"><div class="publisher-message"><textarea></textarea></div>' +
         '<div role="button" class="js_publisher-tab" data-tab="album" aria-label="Crear/Elegir álbum">Crear/Elegir álbum</div>' +
@@ -36,8 +36,8 @@ function nativeHome(config: FixtureConfig): string {
         '<input class="js_publisher-album-title" type="text"><div class="js_publisher-privacy" data-value="public">' +
         (config.canSelectPrivacy ? `<button type="button" data-value="me" data-title="Post: Sólo yo" onclick="this.parentElement.dataset.value='me'">Solo yo</button>` : '') +
         '</div><form><div class="js_publisher-tab" data-tab="photos" aria-label="Subir escenas de rol">' +
-        `<input name="file[]" type="file" accept="image/*" onchange="document.querySelector('.publisher-attachments').innerHTML='<ul><li class=&quot;item deletable&quot; data-src=&quot;photos/2026/12/new.png&quot;>Preview</li></ul>';window.parent.document.body.dataset.uploadHidden=String(this.form.querySelector('[name=hide]')?.checked||false)"></div>` +
-        (config.withFlag ? '<label><input type="checkbox" name="hide">Ocultar del perfil</label>' : '') +
+        `<input name="file[]" type="file" accept="image/*" onchange="document.querySelector('.publisher-attachments').innerHTML='<ul><li class=&quot;item deletable&quot; data-src=&quot;photos/2026/12/new.png&quot;>Preview</li></ul>';window.parent.document.body.dataset.uploadHidden=String(this.form.querySelector('[name=hide]')?.checked||false);window.parent.document.body.dataset.uploadNsfw=String(this.form.querySelector('[name=nsfw]')?.checked||false)"></div>` +
+        (config.withFlag ? '<label><input type="checkbox" name="hide">Ocultar del perfil</label><label><input type="checkbox" name="nsfw">+18</label>' : '') +
         '</form><div class="publisher-attachments"></div><button class="js_publisher-btn js_publisher" aria-label="Publicar" type="button" ' +
         `onclick="fetch('/test-publish',{method:'POST',body:new URLSearchParams({title:document.querySelector('.js_publisher-album-title').value,privacy:document.querySelector('.js_publisher-privacy').dataset.value,album:document.querySelector('.js_publisher-album-select').value})}).then(()=>{document.querySelector('.publisher-attachments').replaceChildren()})">Publicar</button></div>`;
 }
@@ -62,8 +62,8 @@ interface Fixture {
     photoRequests: string[];
 }
 
-interface FixtureConfig { existing: boolean; privateAlbum: boolean; canSelectPrivacy: boolean; withFlag: boolean; canHide: boolean; canLoadCDN: boolean }
-const DEFAULT_FIXTURE: FixtureConfig = { existing:false, privateAlbum:true, canSelectPrivacy:true, withFlag:false, canHide:true,canLoadCDN:true };
+interface FixtureConfig { existing: boolean; privateAlbum: boolean; canSelectPrivacy: boolean; withFlag: boolean; canHide: boolean; matchingPath: boolean }
+const DEFAULT_FIXTURE: FixtureConfig = { existing:false, privateAlbum:true, canSelectPrivacy:true, withFlag:false, canHide:true,matchingPath:true };
 async function fixture(bundle: string, config: FixtureConfig = DEFAULT_FIXTURE): Promise<Fixture> {
     let published = false;
     const existing = config.existing ?? false;
@@ -74,7 +74,7 @@ async function fixture(bundle: string, config: FixtureConfig = DEFAULT_FIXTURE):
     await page.route('**/*', async route => {
         const url = new URL(route.request().url());
         if (url.href === photo || url.href === uploaded) {
-            await route.fulfill({ status:url.href === uploaded && config.canLoadCDN === false ? 403 : 200, contentType:'image/png', body:png, headers:{ 'access-control-allow-origin':'*' } });
+            await route.fulfill({ status:200, contentType:'image/png', body:png });
             return;
         }
         if (url.origin !== origin) { await route.abort(); return; }
@@ -97,7 +97,8 @@ async function fixture(bundle: string, config: FixtureConfig = DEFAULT_FIXTURE):
         }
         if (url.pathname === '/Kitty/album/7') {
             const content = config.privateAlbum === false ? album.replace('Solo yo','Público') : album;
-            const added = config.canHide === false ? newPhoto.replace(/<button.*?<\/button>/,'') : newPhoto;
+            const controls = config.canHide === false ? newPhoto.replace(/<button.*?<\/button>/,'') : newPhoto;
+            const added = config.matchingPath ? controls : controls.replace(uploaded,photo);
             await route.fulfill({ contentType:'text/html; charset=utf-8', body:'<body>' + header + content + (published ? added : '') + '</body>' }); return;
         }
         await route.fulfill({ contentType: 'text/html; charset=utf-8', body: main });
@@ -168,7 +169,7 @@ test('composer inserts formatting and an existing public image without submittin
         await page.getByRole('button', { name: 'Adjuntar escena' }).click();
         const dialog = page.getByRole('dialog');
         await dialog.getByText('Usar una escena existente', { exact:true }).click();
-        await dialog.getByLabel('Enlace o ID de FicRol').fill('41');
+        await dialog.getByLabel('Enlace de imagen o ID de FicRol').fill('41');
         await dialog.getByRole('button', { name: 'Insertar enlace' }).click();
         await dialog.waitFor({ state: 'detached' });
         assert.match(await composer.inputValue(), /https:\/\/ficrol\.com\/image\/41#fxp-img-v1/);
@@ -176,28 +177,66 @@ test('composer inserts formatting and an existing public image without submittin
     } finally { await page.close(); }
 });
 
-test('one upload action creates or reuses a private album through native publisher', async () => {
-    for (const existing of [false,true]) {
-        const { page, creations } = await fixture(extension,{ ...DEFAULT_FIXTURE, existing });
-        try {
-            const comment = page.locator('.comment-form textarea');
-            await comment.fill('Mi turno');
-            await page.getByRole('button',{ name:'Adjuntar escena' }).click();
-            const dialog = page.getByRole('dialog');
-            await dialog.getByLabel('Imagen',{ exact:true }).setInputFiles({ name:'test.png',mimeType:'image/png',buffer:png });
-            assert.equal(creations.length,0);
-            await dialog.getByRole('button',{ name:'Subir imagen' }).click();
-            await dialog.waitFor({ state:'detached' });
-            assert.equal(creations.length,1);
-            const created = creations[0] ?? null;
-            assert.ok(created);
-            assert.equal(created.get('privacy'),'me');
-            assert.equal(created.get('album'),existing ? '7' : 'new');
-            if (!existing) assert.equal(created.get('title'),'FicRolPlus');
-            assert.equal(await page.locator('body').getAttribute('data-hidden-photo'),'42');
-            assert.match(await comment.inputValue(), /Mi turno https:\/\/ficrol\.nyc3\.cdn\.digitaloceanspaces\.com\/uploads\/photos\/2026\/12\/new\.png#fxp-img-v2/);
-        } finally { await page.close(); }
+test('one upload action inserts the actual CDN path into the original draft without touching photo controls', async () => {
+    for (const bundle of [extension,webkit]) {
+        for (const existing of [false,true]) {
+            const { page, creations } = await fixture(bundle,{ ...DEFAULT_FIXTURE, existing, withFlag:existing, canHide:existing });
+            try {
+                const composer = page.locator(existing ? '.comment-form textarea' : '.chat-form textarea');
+                await composer.fill('Mi turno');
+                await page.getByRole('button',{ name:'Adjuntar escena' }).click();
+                const dialog = page.getByRole('dialog');
+                await dialog.getByLabel('Imagen',{ exact:true }).setInputFiles({ name:'test.png',mimeType:'image/png',buffer:png });
+                assert.equal(creations.length,0);
+                await dialog.getByRole('button',{ name:'Subir imagen' }).click();
+                await dialog.waitFor({ state:'detached' });
+                assert.equal(creations.length,1);
+                const created = creations[0] ?? null;
+                assert.ok(created);
+                assert.equal(created.get('privacy'),'me');
+                assert.equal(created.get('album'),existing ? '7' : 'new');
+                if (!existing) assert.equal(created.get('title'),'FicRolPlus');
+                assert.equal(await page.locator('body').getAttribute('data-photo-control-clicked'),null);
+                assert.equal(await page.locator('body').getAttribute('data-upload-hidden'),'false');
+                assert.equal(await page.locator('body').getAttribute('data-upload-nsfw'),'false');
+                assert.equal((await composer.inputValue()).trim(),'Mi turno ' + uploaded + '#fxp-img-v2');
+                // Simulate the site echoing the sent text as a link; the CDN deliberately lacks CORS.
+                await page.evaluate(reference => {
+                    const message = document.createElement('div');
+                    message.className = 'conversation clearfix';
+                    const link = document.createElement('a');
+                    link.href = reference;
+                    link.textContent = reference;
+                    message.append(link);
+                    document.body.append(message);
+                }, uploaded + '#fxp-img-v2');
+                const image = page.locator('.conversation .fxp-attachment img');
+                await image.waitFor();
+                await page.waitForFunction(() => {
+                    const image = document.querySelector<HTMLImageElement>('.conversation .fxp-attachment img');
+                    return image && image.naturalWidth > 0;
+                });
+                assert.equal(await image.getAttribute('src'),uploaded);
+                assert.equal(await page.locator('.conversation .fxp-attachment').getAttribute('href'),uploaded);
+            } finally { await page.close(); }
+        }
     }
+});
+
+test('an existing direct scene path can be inserted in a chat without reuploading', async () => {
+    const { page, creations } = await fixture(extension);
+    try {
+        const composer = page.locator('.chat-form textarea');
+        await composer.fill('Mi turno');
+        await page.getByRole('button',{ name:'Adjuntar escena' }).click();
+        const dialog = page.getByRole('dialog');
+        await dialog.getByText('Usar una escena existente',{ exact:true }).click();
+        await dialog.getByLabel('Enlace de imagen o ID de FicRol').fill(uploaded);
+        await dialog.getByRole('button',{ name:'Insertar enlace' }).click();
+        await dialog.waitFor({ state:'detached' });
+        assert.equal(creations.length,0);
+        assert.equal((await composer.inputValue()).trim(),'Mi turno ' + uploaded + '#fxp-img-v2');
+    } finally { await page.close(); }
 });
 
 test('nickname formatting, FXN syntax, theme, modal bounds and restricted fields', async () => {
@@ -243,13 +282,12 @@ test('nickname formatting, FXN syntax, theme, modal bounds and restricted fields
     }
 });
 
-test('unverified album privacy, hide state or CDN access never inserts an image', async () => {
+test('unverified album privacy or mismatched image path never inserts an image', async () => {
     const cases = [
         { config:{ ...DEFAULT_FIXTURE, existing:true, privateAlbum:false }, message:'El álbum no indica', expected:0 },
         { config:{ ...DEFAULT_FIXTURE, canSelectPrivacy:false }, message:'No se pudo confirmar Solo yo', expected:0 },
         { config:{ ...DEFAULT_FIXTURE, privateAlbum:false }, message:'El álbum no indica', expected:1 },
-        { config:{ ...DEFAULT_FIXTURE, canHide:false }, message:'No se ha podido confirmar', expected:1 },
-        { config:{ ...DEFAULT_FIXTURE, canLoadCDN:false }, message:'No se pudo confirmar el acceso público', expected:1 }
+        { config:{ ...DEFAULT_FIXTURE, matchingPath:false }, message:'No se pudo identificar', expected:1 }
     ];
     for (const item of cases) {
         const { page, creations } = await fixture(extension,item.config);
@@ -363,7 +401,7 @@ test('small chat controls dock beside emoji and send in the active native toolba
             await page.locator('#chat-two .x-form-tools').getByRole('button', { name:'Adjuntar escena' }).click();
             const wizard = page.getByRole('dialog');
             await wizard.getByText('Usar una escena existente', { exact:true }).click();
-            await wizard.getByLabel('Enlace o ID de FicRol').fill('41');
+            await wizard.getByLabel('Enlace de imagen o ID de FicRol').fill('41');
             await wizard.getByRole('button', { name:'Insertar enlace' }).click();
             await wizard.waitFor({ state:'detached' });
             assert.match(await second.inputValue(), /https:\/\/ficrol\.com\/image\/41#fxp-img-v1/);
@@ -432,7 +470,7 @@ test('status composer retains only native attachment action and blocks formattin
             await second.getByRole('button', { name:'Adjuntar escena' }).click();
             const wizard = page.getByRole('dialog');
             await wizard.getByText('Usar una escena existente', { exact:true }).click();
-            await wizard.getByLabel('Enlace o ID de FicRol').fill('41');
+            await wizard.getByLabel('Enlace de imagen o ID de FicRol').fill('41');
             await wizard.getByRole('button', { name:'Insertar enlace' }).click();
             await wizard.waitFor({ state:'detached' });
             assert.match(await second.locator('textarea').inputValue(), /https:\/\/ficrol\.com\/image\/41#fxp-img-v1/);

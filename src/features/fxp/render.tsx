@@ -24,7 +24,7 @@ export function nodeView(node: FxpNode, key: number): JSX.Element {
     if (node.kind === 'text') return <span key={key}>{node.text}</span>;
     if (node.kind === 'image') return <span key={key}>{imageNode(node.id)}</span>;
     if (node.kind === 'direct-image') return <a key={key} className="fxp-attachment" href={node.url} target="_blank" rel="noopener noreferrer">
-        <img src={node.url} alt="Escena de FicRol" loading="lazy" decoding="async" referrerPolicy="no-referrer" crossOrigin="anonymous"/>
+        <img src={node.url} alt="Escena de FicRol" loading="lazy" decoding="async" referrerPolicy="no-referrer"/>
     </a>;
     const children = node.children.map(nodeView);
     switch (node.mark) {
