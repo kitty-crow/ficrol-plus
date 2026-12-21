@@ -1,20 +1,9 @@
 import { SITE_ORIGIN } from '../../core/site.ts';
-import { photoId } from './protocol.ts';
+import { photoId, safePhotoURL } from './protocol.ts';
+export { safePhotoURL } from './protocol.ts';
 
-const CDN_ORIGIN = 'https://ficrol.nyc3.cdn.digitaloceanspaces.com';
 const MAX_PAGE = 4_000_000;
 const LIMIT = 80;
-
-export function safePhotoURL(raw: string): string | null {
-    if (!URL.canParse(raw, SITE_ORIGIN)) return null;
-    {
-        const url = new URL(raw, SITE_ORIGIN);
-        if (url.origin !== CDN_ORIGIN || url.username || url.password || url.hash ||
-            !/^\/uploads\/photos\/[a-zA-Z0-9/_-]+\.(?:png|jpe?g|gif|webp|avif)$/i.test(url.pathname) ||
-            (url.search !== '' && !/^\?v=[0-9]+$/.test(url.search))) return null;
-        return url.href;
-    }
-}
 
 /** Extract only the requested image's lightbox URL from an inert first-party page. */
 export function extractPhoto(html: string, id: string): string | null {

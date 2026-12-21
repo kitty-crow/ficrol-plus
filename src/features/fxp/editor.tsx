@@ -1,6 +1,7 @@
 import { render2Frag } from '../../core/reactHelpers.tsx';
-import { FONTS, GRADIENT_ANGLES, parseMarkup, removeFormatting, wrappers } from './protocol.ts';
+import { FONTS, GRADIENT_ANGLES, removeFormatting, wrappers } from './protocol.ts';
 import type { Mark, Syntax } from './protocol.ts';
+import { formatName, formatNameSelection, parseNames, parseCombinedMarkup, removeNameFormatting } from './names.ts';
 import { nodeView } from './render.tsx';
 import { bindModal } from './theme.ts';
 import { DraftHistory } from './history.ts';
@@ -35,6 +36,7 @@ const STYLE = `
 @media (pointer:coarse) {.fxp-editor .fxp-palette button {width:34px;height:34px;min-height:34px;}}
 `;
 interface Draft {
+    nickname: boolean;
     text: string;
     whole: string;
     anchor: HTMLElement;
@@ -84,13 +86,13 @@ export class FormatEditor {
                     <button className="fxp-button" type="button" data-mark="s" aria-label="Tachado"><s>S</s></button>
                     <button className="fxp-button" type="button" data-mark="sup" aria-label="Superíndice">X<sup>2</sup></button>
                     <button className="fxp-button" type="button" data-mark="sub" aria-label="Subíndice">X<sub>2</sub></button>
-                    <button className="fxp-button" type="button" data-mark="spoiler">Spoiler</button>
+                    {!source.nickname && <button className="fxp-button" type="button" data-mark="spoiler">Spoiler</button>}
                 </div>
                 <div className="fxp-palette" role="group" aria-label="Paleta de colores">
                     {PALETTE.map(colour => <button key={colour} type="button" className="fxp-button" data-colour={colour} aria-label={'Color ' + colour} title={colour} style={{ backgroundColor:colour }} />)}
                 </div>
                 <div className="fxp-row">
-                    <label>Sintaxis <select name="syntax" aria-label="Sintaxis" defaultValue={this.preferred}><option value="bb">FXP [b]</option><option value="xml">HTML/XML &lt;b&gt;</option></select></label>
+                    <label>Sintaxis <select name="syntax" aria-label="Sintaxis" defaultValue={source.nickname ? "name" : this.preferred}>{!source.nickname && <><option value="bb">FXP [b]</option><option value="xml">HTML/XML &lt;b&gt;</option></>}<option value="name">FXN ¤1B¤</option></select></label>
                     <button className="fxp-button" type="button" data-action="whole">Todo el campo</button>
                     <button className="fxp-button" type="button" data-action="clear">Quitar formato</button>
                 </div>
@@ -136,7 +138,7 @@ export class FormatEditor {
         draft.addEventListener('beforeinput', event => this.beforeInput(event));
         draft.addEventListener('input', () => this.changed());
         window.addEventListener('keydown', this.keydown, true);
-        syntax.addEventListener('change', () => { this.preferred = syntax.value === 'xml' ? 'xml' : 'bb'; });
+        syntax.addEventListener('change', () => { if (syntax.value !== 'name') this.preferred = syntax.value === 'xml' ? 'xml' : 'bb'; });
         dialog.showModal();
         draft.focus({ preventScroll:true });
         draft.setSelectionRange(0, draft.value.length);
@@ -198,8 +200,8 @@ export class FormatEditor {
     private update(): void {
         const modal = this.modal;
         if (!modal) return;
-        const parsed = parseMarkup(modal.draft.value);
-        modal.preview.replaceChildren(render2Frag(<>{parsed.nodes.map(nodeView)}</>));
+        const display = (this.source !== null && this.source.nickname) ? parseNames(modal.draft.value) : parseCombinedMarkup(modal.draft.value,true,true);
+        modal.preview.replaceChildren(render2Frag(<>{display.nodes.map(nodeView)}</>));
     }
     private value(name: string): string {
         if (!this.modal) return '';
@@ -219,13 +221,25 @@ export class FormatEditor {
         if (!this.modal) return;
         const draft = this.modal.draft;
         this.modal.history.capture(this.snapshot(draft));
-        const all = draft.selectionStart === draft.selectionEnd;
+        const all = (this.source !== null && this.source.nickname) || draft.selectionStart === draft.selectionEnd;
         const start = all ? 0 : draft.selectionStart;
         const end = all ? draft.value.length : draft.selectionEnd;
         const value = transform(draft.value.slice(start, end));
         draft.setRangeText(value, start, end, 'select');
         draft.focus({ preventScroll:true });
         this.changed();
+    }
+    private applyMark(mark: Mark, value: string): void {
+        const modal = this.modal;
+        if (!modal) return;
+        if ((this.source !== null && this.source.nickname)) { this.edit(text => formatName(text, mark, value)); return; }
+        if (modal.syntax.value === 'name' && mark === 'spoiler') {
+            modal.status.textContent = 'FXN no admite spoilers.'; return;
+        }
+        if (modal.syntax.value === 'name') { this.edit(text => formatNameSelection(text,mark,value)); return; }
+        const [open, close] = wrappers(mark, value, modal.syntax.value === 'xml' ? 'xml' : 'bb');
+        if (!open) return;
+        this.edit(text => text.startsWith(open) && text.endsWith(close) ? text.slice(open.length, -close.length) : open + text + close);
     }
     private click(event: MouseEvent): void {
         if (!event.isTrusted || !(event.target instanceof Element) || !this.modal) return;
@@ -234,20 +248,18 @@ export class FormatEditor {
         const colour = button.getAttribute('data-colour');
         if (colour && PALETTE.some(value => value === colour)) {
             setPaletteColour(this.modal, colour);
-            const [open, close] = wrappers('color', colour, this.modal.syntax.value === 'xml' ? 'xml' : 'bb');
-            this.edit(text => open + text + close);
+            this.applyMark('color', colour);
             return;
         }
         const mark = button.getAttribute('data-mark');
         if (mark && ['b','i','u','s','sup','sub','color','highlight','gradient','bggradient','font','size','spoiler'].includes(mark)) {
             const typed = mark as Mark;
-            const [open, close] = wrappers(typed, this.markValue(typed), this.modal.syntax.value === 'xml' ? 'xml' : 'bb');
-            this.edit(text => text.startsWith(open) && text.endsWith(close) ? text.slice(open.length, -close.length) : open + text + close);
+            this.applyMark(typed, this.markValue(typed));
             return;
         }
         switch (button.getAttribute('data-action')) {
             case 'cancel': this.close(); return;
-            case 'clear': this.edit(removeFormatting); return;
+            case 'clear': this.edit(text => removeNameFormatting(removeFormatting(text))); return;
             case 'whole':
                 if (!this.source) return;
                 this.modal.history.capture(this.snapshot(this.modal.draft));
@@ -260,6 +272,7 @@ export class FormatEditor {
                 return;
             case 'apply':
                 if (!this.source) return;
+                if (this.source.nickname && /[<>\[\]]/.test(this.modal.draft.value)) { this.modal.status.textContent = 'Los nombres solo admiten formato FXN.'; return; }
                 if (this.source.apply(this.modal.draft.value, this.scopeWhole)) this.close();
                 else this.modal.status.textContent = 'El campo cambió o el texto supera su límite. No se ha modificado.';
                 return;

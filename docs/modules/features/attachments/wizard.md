@@ -1,7 +1,3 @@
 # Attachment wizard
 
-`wizard.tsx` provides the visible public-image attachment flow, including a native same-origin album panel and a manual-link fallback. Public confirmation is required before handing a file to a native upload input. The native upload-form option or the new photo's exact Ocultar del perfil menu action is selected; the wizard waits for confirmation or requests manual handling instead of inserting an unconfirmed upload. A new unique photo ID is resolved without session cookies before its reference is inserted. The wizard never sends the draft.
-
-## Public API
-
-`AttachmentWizard` owns the attachment dialog and coordinates native album discovery, upload confirmation and reference insertion.
+`wizard.tsx` presents a file selector and upload button, with a secondary existing-public-link option. A bounded state machine uses the current character's native publisher to create or reuse the FicRolPlus album with owner-only post privacy. It verifies the saved album, exact uploaded photo and profile hiding. It then confirms anonymous access to the direct CDN image before inserting the new reference. The original destination message is not sent. Failure stops automatic insertion; a partially saved image may remain in FicRol.

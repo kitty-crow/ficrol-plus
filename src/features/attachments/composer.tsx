@@ -301,8 +301,9 @@ export class FxpComposer {
     private openFormat(): void {
         const captured = this.capture();
         if (!captured || !canFormat(captured.editor)) return;
-        const defaultWhole = captured.editor instanceof HTMLInputElement && captured.start === captured.end;
-        this.formatter.open({ text:defaultWhole ? captured.whole : captured.text, whole:captured.whole,
+        const nickname = isNicknameEditor(captured.editor);
+        const defaultWhole = nickname || (captured.editor instanceof HTMLInputElement && captured.start === captured.end);
+        this.formatter.open({ nickname, text:defaultWhole ? captured.whole : captured.text, whole:captured.whole,
             anchor:captured.editor, apply:(value, whole) => replace(captured, value, whole || defaultWhole, false) });
     }
     private openAttachment(): void {

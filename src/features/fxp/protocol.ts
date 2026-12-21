@@ -1,5 +1,25 @@
 import { SITE_ORIGIN } from '../../core/site.ts';
 
+export const CDN_ORIGIN = 'https://ficrol.nyc3.cdn.digitaloceanspaces.com';
+export const DIRECT_FRAGMENT = '#fxp-img-v2';
+export function safePhotoURL(raw: string): string | null {
+    if (!URL.canParse(raw, SITE_ORIGIN)) return null;
+    {
+        const url = new URL(raw, SITE_ORIGIN);
+        if (url.origin !== CDN_ORIGIN || url.username || url.password || url.hash ||
+            !/^\/uploads\/photos\/[a-zA-Z0-9/_-]+\.(?:png|jpe?g|gif|webp|avif)$/i.test(url.pathname) ||
+            (url.search !== '' && !/^\?v=[0-9]+$/.test(url.search))) return null;
+        return url.href;
+    }
+}
+
+export function directImageReference(raw: string): string | null {
+    const url = safePhotoURL(raw);
+    return url ? url + DIRECT_FRAGMENT : null;
+}
+export function markedDirectImage(raw: string): string | null {
+    return raw.endsWith(DIRECT_FRAGMENT) ? safePhotoURL(raw.slice(0,-DIRECT_FRAGMENT.length)) : null;
+}
 export const IMAGE_FRAGMENT = '#fxp-img-v1';
 export const ALBUM_NAME = 'FicRolPlus';
 const PHOTO_ID = /^[1-9][0-9]{0,14}$/;
@@ -11,6 +31,7 @@ export type Syntax = 'bb' | 'xml';
 export type FxpNode =
     | { kind: 'text'; text: string }
     | { kind: 'image'; id: string }
+    | { kind: 'direct-image'; url: string }
     | { kind: 'mark'; mark: Mark; value: string; children: FxpNode[] };
 export interface ParsedMarkup { nodes: FxpNode[]; changed: boolean }
 interface Frame { mark: Mark; value: string; tag: string; syntax: Syntax; start: number; children: FxpNode[] }
@@ -163,7 +184,7 @@ function appendText(nodes: FxpNode[], text: string): void {
 export function parseMarkup(text: string, allowMedia: boolean = true, allowFormatting: boolean = true): ParsedMarkup {
     const literal = (): ParsedMarkup => ({ nodes: [{ kind: 'text', text }], changed: false });
     if (text.length > 32_768) return literal();
-    const tokens = /\[(?:\/?[a-z]+)(?:=[^\]\r\n]{1,80})?\]|<\/?[a-z]+[^<>\r\n]{0,100}>|\[fp:img:([1-9][0-9]{0,14})\]|https:\/\/ficrol\.com\/image\/([1-9][0-9]{0,14})#fxp-img-v1(?![\w-])/gi;
+    const tokens = /\[(?:\/?[a-z]+)(?:=[^\]\r\n]{1,80})?\]|<\/?[a-z]+[^<>\r\n]{0,100}>|\[fp:img:([1-9][0-9]{0,14})\]|https:\/\/ficrol\.com\/image\/([1-9][0-9]{0,14})#fxp-img-v1(?![\w-])|https:\/\/ficrol\.nyc3\.cdn\.digitaloceanspaces\.com\/uploads\/photos\/[a-z0-9/_-]+\.(?:png|jpe?g|gif|webp|avif)(?:\?v=[0-9]+)?#fxp-img-v2(?![\w-])/gi;
     const root: FxpNode[] = [];
     const stack: Frame[] = [];
     const current = (): FxpNode[] => {
@@ -178,6 +199,8 @@ export function parseMarkup(text: string, allowMedia: boolean = true, allowForma
         const index = token.index;
         appendText(current(), text.slice(cursor, index));
         cursor = index + raw.length;
+        const direct = markedDirectImage(raw);
+        if (direct && allowMedia) { current().push({ kind:'direct-image', url:direct }); continue; }
         const linkId = token[2] ?? '';
         const id = token[1] ?? linkId;
         if (id && allowMedia) { current().push({ kind:'image', id }); continue; }
@@ -215,6 +238,7 @@ function plain(nodes: FxpNode[]): string {
     return nodes.map(node => {
         if (node.kind === 'text') return node.text;
         if (node.kind === 'image') return imageReference(node.id);
+        if (node.kind === 'direct-image') return directImageReference(node.url) ?? node.url;
         return plain(node.children);
     }).join('');
 }

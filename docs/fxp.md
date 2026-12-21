@@ -1,6 +1,6 @@
 # Fox markup (FicRol Extensions Protocol)
 
-FXP is a bounded, shared markup protocol for personalising FicRol nicknames and chat messages. It runs in both the WebExtension and the WebKit bundle; it requires no new server or external storage.
+FXP and FXN are bounded, shared markup protocols for personalising FicRol nicknames and chat messages. It runs in both the WebExtension and the WebKit bundle; it requires no new server or external storage.
 
 ## Syntax
 
@@ -23,18 +23,35 @@ FXP is a bounded, shared markup protocol for personalising FicRol nicknames and 
 
 The standard HTML/XML alternatives include `<b>text</b>`, `<strong>`, `<i>`, `<em>`, `<u>`, `<s>`, `<del>`, `<sup>`, `<sub>`, `<mark>`, `<font color="#9370db">` and allowlisted individual CSS properties in `<span style="color:#9370db">`. `colour` is an alias for `color` in FXP tags, XML tags, font attributes and supported colour styles. All tags are interpreted as data; arbitrary attributes, HTML elements, CSS and scripts are never injected.
 
-Select text in a recognised nickname field or chat composer and open **Formato Aa**. The active chat uses its own native tools; nickname fields use the contextual launcher. Text formatting in publications, starters, titles, comments and other fields is disabled in distributed builds, including manually typed markup. The underlying implementation remains in source. Public image references remain supported separately in chat, posts and comments. Open the editor and apply graphical styles or edit markup in its draft. The modal includes a colour palette, custom colour/gradient/font/size controls, syntax selector, live preview, clear-format and whole-field options. It follows FicRol's computed native theme and the visual viewport, with persistent Apply/Cancel buttons. Login and sensitive fields are excluded.
+Open **Formato Aa** in a recognised nickname field or select text in a chat composer. Name fields always use the compact FXN suffix. Chat supports FXP, HTML/XML and FXN. The active chat uses its own native tools; nickname fields use the contextual launcher. Text formatting in publications, starters, titles, comments and other fields is disabled in distributed builds, including manually typed markup. The underlying implementation remains in source. Public image references remain supported separately in chat, posts and comments. Open the editor and apply graphical styles or edit markup in its draft. The modal includes a colour palette, custom colour/gradient/font/size controls, syntax selector, live preview, clear-format and whole-field options. It follows FicRol's computed native theme and the visual viewport, with persistent Apply/Cancel buttons. Login and sensitive fields are excluded.
 
 Background gradients also accept safe HTML/XML-style `<span style="background-image:linear-gradient(135deg,#9370db,#00bfa5)">`. Only two hex colours and an allowed angle are accepted. The editor provides two colour pickers, an angle selector and live preview. Ctrl+Z / Ctrl+Shift+Z (Cmd equivalents on macOS) undo or redo draft edits, formatting and whole-field selection within the active modal without affecting the original FicRol field. Each modal session has independent, bounded history.
 
 Formatting supports nesting; incomplete and invalid tags remain text. Names support formatting, not spoilers or images. The renderer constructs escaped nodes using allowlisted styles, local fonts and validated FicRol CDN image URLs. Clients without FXP see the original text and can follow the canonical image link normally.
 
+## FXN name syntax
+
+The delimiter is the literal currency sign `¤` (U+00A4). A name is followed by a compact versioned suffix containing one or more style codes, for example `Kitty¤1B¤` (bold), `Kitty¤1C9370DB¤` (colour) or `Kitty¤1BC9370DB¤` (both). The editor applies styles to the whole name field, never BBCode or HTML/XML. First and last names can be formatted separately. Other compatible formatting surfaces, including chat, also accept paired runs such as `Hello ¤1B¤Kitty¤0¤!`.
+
+| Code | Value |
+| --- | --- |
+| B, I, U, S, P, Q | Bold, italic, underline, strike, superscript, subscript |
+| C, H | Six RGB hex digits for foreground/background |
+| G | Twelve hex digits for two text-gradient colours |
+| D | Twelve hex digits plus direction index 0–7 for a background gradient |
+| F | Two decimal digits indexing the documented font allowlist, starting at 00 |
+| Z | Two decimal digits for size 10–32 px |
+
+Malformed or unsupported codes remain literal. The existing publication formatting restrictions are unchanged. Clients without the extension see the literal suffix.
+
 ## Album attachments
 
-The attachment control is added to recognised chat, comment and publication composers. Choose an existing public image ID/link, or enter your own character handle, choose an image and find or create the public **FicRolPlus** album. The wizard uses the site's native form, CSRF protection and upload limits. It only creates an album automatically when it recognises a single create control and a form with an explicit public privacy option. Confirm that the album belongs to your character and is public before handing the image to FicRol's upload control. If FicRol requires confirmation in that control, complete it there. The extension selects an explicitly labelled **Ocultar del perfil** checkbox in the native upload form when present. Otherwise it looks for the exact action belonging to the newly uploaded photo (including its native menu and photo page), selects it and checks for the inverse action, **Mostrar en el perfil**. Existing images are not modified. If neither a marked native upload option nor the inverse menu state can be verified, the wizard stops automatic insertion and asks the user to hide the image manually. Hiding from the profile does not make the album photo private.
+Use **Adjuntar escena**, choose a file and press **Subir imagen**. The wizard identifies the active character from the signed-in avatar dropdown and checks that the same character is active in the native iframe. It checks the character's album listing, verifies an existing FicRolPlus album is owner-only, or uses the home publisher's native album selector to create it with the first image. The publisher is set to **Solo yo** before the file is handed over and again checked before publishing. The upload creates a private image publication, not a chat message. The target draft is not sent.
 
-Images are public independently of the conversation, including private chats. The wizard checks the image page without session cookies before inserting the versioned link in the draft. Submission remains a separate action using FicRol's native send control. If the album controls are not recognised or the site prevents framing, open the album in a separate tab, complete the upload through FicRol, select Ocultar del perfil, and paste its image link into the wizard instead.
+The wizard verifies the resulting album's **Compartido con: Solo yo** indicator, checks the new image against the native upload preview path, and confirms **Ocultar del perfil** via the native upload option or the new image's menu. It then tests the exact FicRol CDN raster URL without credentials and inserts a URL marked `#fxp-img-v2`. The CDN link itself is accessible to anyone who has it even though the album is private. No private image page is fetched to recover other people's images. Older `#fxp-img-v1` links and the optional existing-public-image link field remain supported.
+
+If album privacy, the upload, hiding or anonymous CDN access cannot be confirmed, the wizard stops without inserting a new link. A partially completed private upload may remain in the album; inspect it before retrying. This avoids duplicate publications.
 
 ## Verification boundary
 
-Public image-page markup and profile/album routes were inspected on the live site while signed out. The authenticated album creation and upload controls have not been verified against a live character account; the automated native-form and profile-hiding workflows are tested against synthetic fixtures. A live acceptance test using an authorised account is needed before relying on automation. There is no assumed private upload API.
+The signed-in avatar menu, native publisher's album and photo controls, Solo yo state and album routes were supplied from live DOM captures. The owner confirmed that Solo yo creates a private album whose direct image path remains accessible. Browser fixtures simulate the native upload preview, publication, saved audience and hide action; the end-to-end upload still requires acceptance testing on the live site. Anonymous CDN verification requires the CDN to allow a credential-free cross-origin request. No undocumented upload API, account secret or session token is captured or stored.

@@ -1,17 +1,18 @@
 import type { JSX } from 'react';
 import { render2Frag } from '../../core/reactHelpers.tsx';
-import { backgroundGradient, imageReference, markedPhotoId, parseMarkup } from './protocol.ts';
+import { backgroundGradient, imageReference, markedPhotoId, markedDirectImage, parseMarkup } from './protocol.ts';
 import type { FxpNode } from './protocol.ts';
+import { parseCombinedMarkup } from './names.ts';
 import { PUBLICATION_FORMATTING } from './scope.ts';
 import { PhotoResolver } from './photos.ts';
 
-const NICKNAMES = '.post-author, .comment-author, .profile-name, .profile-name a, a.js_user-popover, .js_user-popover > a, .conversation .message-author, .character-name, .user-name';
+const NICKNAMES = '.post-author, .comment-author, .profile-name, .profile-name a, a.js_user-popover, .js_user-popover > a, .conversation .message-author, .character-name, .user-name, .chat-sidebar-name-text, .chat-widget-title-text.js_chat-title, .js_live-messages .name, .js_live-notifications .name, .js_live-requests .name, .js_connected-account-switch .name, .profile-name-wrapper .profile-title, .profile-name-wrapper .name, .profile-name-wrapper > a, .user-profile-name, .user-box .name, .circled-user-box .name';
 const TITLES = '.post-title, .album-title, .profile-title, h1, h2, h3, h4, h5, h6';
 const NAMES = PUBLICATION_FORMATTING ? NICKNAMES + ', ' + TITLES : NICKNAMES;
 const CHAT = '.conversation.clearfix, .conversation .message-text, .conversation .message-content';
 const CONTENT = '.post-text, .comment-text, .js_comment-text, .comment-message, .comment-body, ' + CHAT;
 const TARGETS = NAMES + ', ' + CONTENT;
-const EXCLUDED = 'script, style, textarea, input, select, button, pre, code, [contenteditable]:not([contenteditable="false"]), .fxp-rendered, .fxp-controls, .fxp-modal, .fxp-launcher, .fxp-chat-tool, .fxp-publisher-tool, .fxp-dialog, .js_readmore_toggle';
+const EXCLUDED = 'script, style, textarea, input, select, .message-text-plain, pre, code, [contenteditable]:not([contenteditable="false"]), .fxp-rendered, .fxp-controls, .fxp-modal, .fxp-launcher, .fxp-chat-tool, .fxp-publisher-tool, .fxp-dialog, .js_readmore_toggle';
 
 function imageNode(id: string): JSX.Element {
     return <a className="fxp-attachment" data-fxp-photo={id} href={imageReference(id)}>
@@ -22,6 +23,9 @@ function imageNode(id: string): JSX.Element {
 export function nodeView(node: FxpNode, key: number): JSX.Element {
     if (node.kind === 'text') return <span key={key}>{node.text}</span>;
     if (node.kind === 'image') return <span key={key}>{imageNode(node.id)}</span>;
+    if (node.kind === 'direct-image') return <a key={key} className="fxp-attachment" href={node.url} target="_blank" rel="noopener noreferrer">
+        <img src={node.url} alt="Escena de FicRol" loading="lazy" decoding="async" referrerPolicy="no-referrer" crossOrigin="anonymous"/>
+    </a>;
     const children = node.children.map(nodeView);
     switch (node.mark) {
         case 'b': return <strong key={key}>{children}</strong>;
@@ -149,7 +153,7 @@ export class FxpRenderer {
     }
 
     private renderTarget(target: Element): void {
-        if (target.closest(EXCLUDED)) return;
+        if (target.closest(EXCLUDED) || (!target.matches(NAMES) && target.closest('button'))) return;
         const namesOnly = target.matches(NAMES);
         const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
         const texts: Text[] = [];
@@ -161,6 +165,8 @@ export class FxpRenderer {
         // FicRol may auto-link the reference before the extension sees the text.
         for (const anchor of target.querySelectorAll<HTMLAnchorElement>('a[href]')) {
             if (anchor.closest(EXCLUDED) || anchor.closest(NAMES)) continue;
+            const direct = markedDirectImage(anchor.href);
+            if (direct) { anchor.replaceWith(renderedSource(anchor.href, [{ kind:'direct-image', url:direct }])); continue; }
             const id = markedPhotoId(anchor.href);
             if (id) anchor.replaceWith(renderedSource(anchor.href, [{ kind: 'image', id }]));
         }
@@ -171,7 +177,8 @@ export class FxpRenderer {
         if (!parent || parent.closest(EXCLUDED) || parent.closest(TARGETS) !== target) return;
         if (!namesOnly && parent.closest('a')) return;
         const allowFormatting = PUBLICATION_FORMATTING || namesOnly || target.matches(CHAT);
-        const result = parseMarkup(text.data, !namesOnly && !parent.closest('a'), allowFormatting);
+        if (!namesOnly && parent.closest('button')) return;
+        const result = parseCombinedMarkup(text.data, !namesOnly && !parent.closest('a'), allowFormatting);
         if (!result.changed) return;
         text.replaceWith(renderedSource(text.data, result.nodes));
     }

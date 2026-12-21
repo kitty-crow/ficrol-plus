@@ -9,3 +9,5 @@ The dialog has internally scrollable content with persistent action buttons and 
 `FormatEditor` owns the formatting dialog and its draft lifecycle.
 
 The modal owns its own bounded draft history (`history.ts`), including draft text, selection and whole-field scope. Keyboard undo/redo is captured while the modal is active; the listener is removed on close. Native undo/redo input events are handled by the same history.
+
+Name fields use FXN only, applying the selected styles to the whole name. Chat also supports FXN paired runs.

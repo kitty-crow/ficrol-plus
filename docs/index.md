@@ -16,6 +16,7 @@ Shared source and adapters:
 - [Information menu](modules/features/info/menu.md)
 - [Settings renderer](modules/features/info/settings.md)
 - [Information stylesheet](modules/features/info/style.md)
+- [FXN compact name format](modules/features/fxp/names.md)
 - [FXP parser and reference format](modules/features/fxp/protocol.md)
 - [Public photo resolution](modules/features/fxp/photos.md)
 - [Graphical formatting editor](modules/features/fxp/editor.md)

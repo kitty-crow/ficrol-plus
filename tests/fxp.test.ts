@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { backgroundGradient, imageReference, markedPhotoId, parseMarkup, photoId, removeFormatting, wrappers } from '../src/features/fxp/protocol.ts';
+import { backgroundGradient, directImageReference, markedDirectImage, imageReference, markedPhotoId, parseMarkup, photoId, removeFormatting, wrappers } from '../src/features/fxp/protocol.ts';
+import { formatName, nameWrappers, parseNames, removeNameFormatting } from '../src/features/fxp/names.ts';
 import { safePhotoURL } from '../src/features/fxp/photos.ts';
 import { albumListURL, albumLocation, characterName } from '../src/features/attachments/album.ts';
 
@@ -55,9 +56,9 @@ test('public photo URLs are restricted to the observed FicRol photo CDN and rast
 test('album navigation only permits FicRol character and album routes', () => {
     assert.equal(characterName('Kitty_Crow'), 'Kitty_Crow');
     assert.equal(characterName('https://ficrol.com/character/Kitty_Crow/images'), 'Kitty_Crow');
-    assert.equal(albumListURL('Kitty_Crow'), 'https://ficrol.com/character/Kitty_Crow/images');
+    assert.equal(albumListURL('Kitty_Crow'), 'https://ficrol.com/character/Kitty_Crow/albums');
     assert.deepEqual(albumLocation('https://ficrol.com/Kitty_Crow/album/42'), {
-        character: 'Kitty_Crow', id: '42', url: 'https://ficrol.com/character/Kitty_Crow/album/42'
+        character: 'Kitty_Crow', id: '42', url: 'https://ficrol.com/Kitty_Crow/album/42'
     });
     assert.equal(characterName('https://evil.example/character/Kitty_Crow'), null);
     assert.equal(albumLocation('https://evil.example/Kitty_Crow/album/42'), null);
@@ -107,4 +108,32 @@ test('publication mode preserves formatting tokens while still displaying image 
         { kind:'image', id:'41' }
     ] });
     assert.equal(parseMarkup('[bggradient=#112233,#445566]Text[/bggradient]', true, false).changed, false);
+});
+
+test('FXN supports whole names, combinations and paired chat selections', () => {
+    assert.equal(formatName('Kitty','b',''),'Kitty¤1B¤');
+    assert.equal(formatName('Kitty¤1B¤','b',''),'Kitty');
+    const name = formatName('Kitty¤1B¤','color','#9370db');
+    assert.equal(name,'Kitty¤1BC9370DB¤');
+    assert.equal(removeNameFormatting(name),'Kitty');
+    assert.deepEqual(parseNames(name).nodes,[{ kind:'mark', mark:'b',value:'',children:[
+        { kind:'mark',mark:'color',value:'#9370db',children:[{kind:'text',text:'Kitty'}] }
+    ] }]);
+    const [open,close] = nameWrappers('gradient','#9370db,#00bfa5');
+    assert.equal(removeNameFormatting('Hello ' + open + 'Kitty' + close + '!'),'Hello Kitty!');
+    assert.equal(removeNameFormatting('Katherine¤1B¤ Crow¤1I¤'),'Katherine Crow');
+    for (const literal of ['¤1B¤','Kitty¤1X¤','Kitty¤1C123¤','Kitty¤1BB¤','Kitty¤1B','Hello ¤ currency']) {
+        assert.equal(parseNames(literal).changed,false,literal);
+    }
+});
+test('direct media references use only uncredentialled FicRol CDN raster URLs', () => {
+    const url = 'https://ficrol.nyc3.cdn.digitaloceanspaces.com/uploads/photos/2026/12/a.webp';
+    const reference = directImageReference(url);
+    assert.ok(reference);
+    assert.equal(markedDirectImage(reference),url);
+    assert.deepEqual(parseMarkup(reference).nodes,[{ kind:'direct-image',url }]);
+    assert.equal(parseMarkup(reference,false).changed,false);
+    assert.equal(removeFormatting(reference),reference);
+    assert.equal(directImageReference(url+'?secret=abc'),null);
+    assert.equal(markedDirectImage('https://example.com/a.png#fxp-img-v2'),null);
 });
