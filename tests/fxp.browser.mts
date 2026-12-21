@@ -153,6 +153,53 @@ test('FXP formats names and chats, but only renders image references in posts an
     }
 });
 
+test('fullscreen history formats newly inserted messages and preserves native content', async () => {
+    for (const bundle of [extension, webkit]) {
+        const { page } = await fixture(bundle);
+        try {
+            await page.evaluate(reference => {
+                const panel = document.createElement('section');
+                panel.className = 'panel-messages';
+                panel.innerHTML = '<div class="chat-conversations js_scroller"><ul>' +
+                    '<li><div class="conversation"><div class="conversation-body">' +
+                    '<div class="conversation-actions"><button>[b]Edit[/b]</button></div>' +
+                    '<div class="text"><div class="message-text">[gradient=#123456,#654321]First<br>\nSecond[/gradient] ' +
+                    '<a href="/character/example">Mention</a> <img class="sticker" alt="Sticker">' +
+                    '<a class="scene" href="' + reference + '">Scene</a></div>' +
+                    '<div class="message-text-plain x-hidden">[b]Original[/b]</div></div>' +
+                    '<div class="time">[i]Now[/i]</div></div></div></li>' +
+                    '<li><div class="message-content">¤1I¤First<br>Second¤0¤</div></li>' +
+                    '<li><div class="unclassified">[u]Later[/u]</div></li>' +
+                    '</ul></div>';
+                document.body.append(panel);
+            }, uploaded + '#fxp-img-v2');
+            const history = page.locator('.panel-messages .chat-conversations');
+            const gradient = history.locator('.fxp-gradient');
+            await gradient.waitFor();
+            assert.equal(await gradient.textContent(), 'First\nSecond');
+            assert.equal(await gradient.evaluate(node => getComputedStyle(node).whiteSpace), 'pre-wrap');
+            assert.equal(await history.locator('.message-content em').textContent(), 'First\nSecond');
+            assert.equal(await history.locator('.message-text-plain').textContent(), '[b]Original[/b]');
+            assert.equal(await history.locator('.conversation-actions button').textContent(), '[b]Edit[/b]');
+            assert.equal(await history.locator('.time').textContent(), '[i]Now[/i]');
+            assert.equal(await history.locator('a[href="/character/example"]').textContent(), 'Mention');
+            assert.equal(await history.locator('.sticker').count(), 1);
+            const image = history.locator('.fxp-attachment img');
+            await image.waitFor();
+            assert.equal(await image.getAttribute('src'), uploaded);
+            await image.click();
+            const modal = page.getByRole('dialog', {name:'Vista previa de escena'});
+            await modal.waitFor();
+            await modal.getByRole('button', {name:'Cerrar'}).click();
+            await history.locator('.unclassified').evaluate(node => { node.setAttribute('class','message-text'); });
+            await history.locator('.message-text u').waitFor();
+            assert.equal(await history.locator('.message-text u').textContent(), 'Later');
+            // Publication restrictions still apply to messages with ordinary line breaks.
+            assert.equal(await page.locator('.post-text em').count(), 0);
+        } finally { await page.close(); }
+    }
+});
+
 test('resolved direct and legacy scenes open a modal with separate original and download actions', async () => {
     for (const bundle of [extension,webkit]) {
         const { page } = await fixture(bundle);
