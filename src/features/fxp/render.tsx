@@ -5,6 +5,7 @@ import type { FxpNode } from './protocol.ts';
 import { parseCombinedMarkup } from './names.ts';
 import { PUBLICATION_FORMATTING } from './scope.ts';
 import { PhotoResolver } from './photos.ts';
+import { PhotoPreview } from './preview.tsx';
 
 const NICKNAMES = '.post-author, .comment-author, .profile-name, .profile-name a, a.js_user-popover, .js_user-popover > a, .conversation .message-author, .character-name, .user-name, .chat-sidebar-name-text, .chat-widget-title-text.js_chat-title, .js_live-messages .name, .js_live-notifications .name, .js_live-requests .name, .js_connected-account-switch .name, .profile-name-wrapper .profile-title, .profile-name-wrapper .name, .profile-name-wrapper > a, .user-profile-name, .user-box .name, .circled-user-box .name';
 const TITLES = '.post-title, .album-title, .profile-title, h1, h2, h3, h4, h5, h6';
@@ -23,7 +24,7 @@ function imageNode(id: string): JSX.Element {
 export function nodeView(node: FxpNode, key: number): JSX.Element {
     if (node.kind === 'text') return <span key={key}>{node.text}</span>;
     if (node.kind === 'image') return <span key={key}>{imageNode(node.id)}</span>;
-    if (node.kind === 'direct-image') return <a key={key} className="fxp-attachment" href={node.url} target="_blank" rel="noopener noreferrer">
+    if (node.kind === 'direct-image') return <a key={key} className="fxp-attachment" href={node.url} aria-haspopup="dialog" target="_blank" rel="noopener noreferrer">
         <img src={node.url} alt="Escena de FicRol" loading="lazy" decoding="async" referrerPolicy="no-referrer"/>
     </a>;
     const children = node.children.map(nodeView);
@@ -77,6 +78,7 @@ function renderOtherText(root: Element): void {
 
 export class FxpRenderer {
     private readonly resolver = new PhotoResolver();
+    private readonly preview = new PhotoPreview();
     private readonly style = document.createElement('style');
     private readonly viewport = new IntersectionObserver(entries => {
         for (const entry of entries) {
@@ -113,6 +115,7 @@ export class FxpRenderer {
 
     dispose(): void {
         document.removeEventListener('click', this.beforeEdit, true);
+        this.preview.dispose();
         this.mutations.disconnect();
         this.viewport.disconnect();
         cancelAnimationFrame(this.frame);
@@ -197,7 +200,8 @@ export class FxpRenderer {
         const image = render2Frag(<img src={url} alt={'Escena de FicRol #' + id} loading="lazy"
             decoding="async" referrerPolicy="no-referrer" />).querySelector('img');
         if (!image) return;
-        image.addEventListener('error', () => image.remove(), { once: true });
+        image.addEventListener('error', () => { image.remove(); anchor.removeAttribute('aria-haspopup'); }, { once: true });
+        anchor.setAttribute('aria-haspopup','dialog');
         anchor.prepend(image);
     }
 }

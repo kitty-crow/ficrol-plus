@@ -25,6 +25,7 @@ Shared source and adapters:
 - [Formatting availability](modules/features/fxp/scope.md)
 - [Native publisher tools](modules/features/attachments/publisher.md)
 - [Fox markup rendering](modules/features/fxp/render.md)
+- [Scene image preview](modules/features/fxp/preview.md)
 - [Album control discovery](modules/features/attachments/album.md)
 - [Attachment wizard](modules/features/attachments/wizard.md)
 - [Composer controls](modules/features/attachments/composer.md)

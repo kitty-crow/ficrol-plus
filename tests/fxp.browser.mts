@@ -153,6 +153,44 @@ test('FXP formats names and chats, but only renders image references in posts an
     }
 });
 
+test('resolved direct and legacy scenes open a modal with separate original and download actions', async () => {
+    for (const bundle of [extension,webkit]) {
+        const { page } = await fixture(bundle);
+        try {
+            await page.setViewportSize({width:360,height:640});
+            await page.evaluate(reference => {
+                const message = document.createElement('div');
+                message.className = 'conversation clearfix';
+                message.textContent = reference;
+                document.body.append(message);
+            }, uploaded + '#fxp-img-v2');
+            const direct = page.locator('.conversation .fxp-attachment img');
+            const legacy = page.locator('.post-text .fxp-attachment img');
+            const modal = page.getByRole('dialog',{name:'Vista previa de escena'});
+            const url = page.url();
+            for (const [image,path,filename] of [[direct,uploaded,'new.png'],[legacy,photo,'test.png']] as const) {
+                await image.waitFor();
+                await image.click();
+                await modal.waitFor();
+                assert.equal(page.url(),url);
+                assert.equal(page.context().pages().length,1);
+                assert.equal(await modal.locator('img').getAttribute('src'),path);
+                assert.equal(await modal.getByRole('link',{name:'Ver original'}).getAttribute('href'),path);
+                assert.equal(await modal.getByRole('link',{name:'Ver original'}).getAttribute('target'),'_blank');
+                assert.equal(await modal.getByRole('link',{name:'Descargar'}).getAttribute('href'),path);
+                assert.equal(await modal.getByRole('link',{name:'Descargar'}).getAttribute('download'),filename);
+                const bounds = await modal.boundingBox();
+                assert.ok(bounds && bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= 360 && bounds.y + bounds.height <= 640);
+                await page.keyboard.press('Escape');
+                await modal.waitFor({state:'detached'});
+                await image.click();
+                await modal.getByRole('button',{name:'Cerrar'}).click();
+                await modal.waitFor({state:'detached'});
+            }
+        } finally { await page.close(); }
+    }
+});
+
 test('composer inserts formatting and an existing public image without submitting', async () => {
     const { page } = await fixture(extension);
     try {

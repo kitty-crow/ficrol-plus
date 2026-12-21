@@ -55,3 +55,7 @@ If album privacy, the upload or the exact saved image path cannot be confirmed, 
 ## Verification boundary
 
 The signed-in avatar menu, native publisher's album and photo controls, Solo yo state and album routes were supplied from live DOM captures. The owner confirmed that Solo yo creates a private album whose direct image path remains accessible. Browser fixtures simulate the native upload preview, publication and saved audience, including photo controls which must remain untouched. Inline direct images are loaded normally from the FicRol CDN without requiring CORS; the wizard does not independently verify unauthenticated access. The end-to-end upload still requires acceptance testing on the live site. No undocumented upload API, account secret or session token is captured or stored.
+
+## Image preview
+
+Click a rendered scene in chat, a comment or a publication to open the image in a viewport-aware modal without leaving the current page. **Ver original** opens the exact CDN URL in another tab. **Descargar** requests a browser download of that URL with its original filename; the browser and the CDN response headers determine the final save behaviour. Dismiss the preview with the close button, Escape or the backdrop. Legacy references open the preview once their public image is resolved; unresolved links retain their ordinary FicRol page fallback.
